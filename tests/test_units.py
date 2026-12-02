@@ -869,11 +869,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("응답에 실제 쓴 모델", status == 200 and payload.get("model") == "gemini-3.8-flash"
           and payload["meta"].get("requested_model") == "gemini-3.8-flash", str(payload.get("model")))
 
-print("== 버전 표시 (v4.5.0) ==")
+print("== 버전 표시 (v4.5.1) ==")
 status, payload = api.handle("GET", "/api/health", {}, b"")
-check("GET /api/health 4.5.0", status == 200 and payload.get("version") == "4.5.0",
+check("GET /api/health 4.5.1", status == 200 and payload.get("version") == "4.5.1",
       str(payload.get("version")))
-check("서버 상수도 4.5.0", api.VERSION == "4.5.0")
+check("서버 상수도 4.5.1", api.VERSION == "4.5.1")
 
 print("== 내 말투 학습함 (v4) ==")
 EXAMPLE_BODY = ("요즘 일곱 살 아들이 쓰는 치약을 바꿔 봤어요.\n\n"
@@ -1696,7 +1696,8 @@ check("늘리기 프롬프트", "빠진 살을 붙여" in extend_prompt and "1,8
 card_prompt = prompts.build_card_prompt("제목", "본문입니다.", ["#치약"], "7세 치약")
 check("카드 프롬프트에 디자인 목록", all(word in card_prompt for word in
       ("cream", "editorial", "charcoal", "sage", "rose", "sky", "sand")))
-check("카드 프롬프트 글자 규칙", "16~26자" in card_prompt and "30~60자" in card_prompt)
+check("카드 프롬프트 글자 규칙", "제품 이름만" in card_prompt and "30~60자" in card_prompt
+      and '"product"' in card_prompt, card_prompt[:60])
 image_prompt = prompts.build_image_query_prompt("치약", "본문", ["#치약"], post_type="review")
 check("사진 검색어 프롬프트가 건물 금지", "건물·거리·풍경·지도" in image_prompt
       and "skincare cream jar flatlay" in image_prompt)
@@ -1721,6 +1722,28 @@ check("키 없이 제목·본문 뽑기", fake_card["title"] and len(fake_card["
 check("카드 글자에서 특수기호 제거", "=" not in fake_card["body"] and "★" not in fake_card["body"])
 check("이모지·마크다운 걷어 내기", cardmaker.clean_text("★ #제목★ 😀 정리", 30).find("★") < 0
       and "#" not in cardmaker.clean_text("# 제목"))
+
+print("== v4.5.1 초반 카드: 제목은 제품 이름만 ==")
+check("검색어에서 제품 이름만 뽑기", cardmaker.product_name("로이어 크림 50ml 솔직후기") == "로이어 크림",
+      cardmaker.product_name("로이어 크림 50ml 솔직후기"))
+check("쉼표 뒤 부제는 버림", cardmaker.product_name("알레시 티슈케이스, 주방이 깔끔해졌어요") == "알레시 티슈케이스",
+      cardmaker.product_name("알레시 티슈케이스, 주방이 깔끔해졌어요"))
+check("제목에서도 제품 이름", cardmaker.product_name("", "세인트존스 호텔 솔직 후기") == "세인트존스 호텔",
+      cardmaker.product_name("", "세인트존스 호텔 솔직 후기"))
+check("긴 문장은 제품 이름 아님", cardmaker.product_name("일곱 살이 혼자 열기엔 버거운 치약 뚜껑") == "",
+      cardmaker.product_name("일곱 살이 혼자 열기엔 버거운 치약 뚜껑"))
+check("제품 이름 속 글자는 건드리지 않음", cardmaker.product_name("알레시 정리함 수납함") == "알레시 정리함 수납함",
+      cardmaker.product_name("알레시 정리함 수납함"))
+check("제품 이름이 없으면 빈 값", cardmaker.product_name("", "") == "")
+product_fallback = cardmaker.fallback_card("로이어 크림 50ml 솔직후기",
+                                           "요즘 아이 크림을 바꿔 봤어요. 향이 은은했어요.",
+                                           ["#크림"], "로이어 크림 50ml 후기")
+check("키 없이도 카드 제목은 제품 이름", product_fallback["title"] == "로이어 크림"
+      and len(product_fallback["body"]) > 5, str(product_fallback)[:80])
+no_product_fallback = cardmaker.fallback_card("일곱 살이 혼자 쓰기엔 뚜껑이 뻑뻑한 어린이 치약 솔직후기",
+                                              "요즘 아들 치약을 바꿔 봤어요.", ["#치약"])
+check("제품 이름 못 찾으면 제목을 26자 안으로", no_product_fallback["title"]
+      and len(no_product_fallback["title"]) <= 26, no_product_fallback["title"])
 no_key_card = cardmaker.from_draft({}, "치약 후기", "요즘 아들 치약을 바꿔 봤어요. 뚜껑이 뻑뻑해요.")
 check("키 없어도 카드 채우기", no_key_card["used_gemini"] is False
       and no_key_card["card"]["title"] and "키가 없어" in no_key_card["message"],
@@ -1728,7 +1751,18 @@ check("키 없어도 카드 채우기", no_key_card["used_gemini"] is False
 original_card_json = gemini.generate_json
 try:
     gemini.generate_json = lambda *a, **k: {
-        "title": "★ 일곱 살 손엔 뻑뻑한 치약 뚜껑", "body": "일주일 써 보니 향은 좋고 거품은 적었어요.",
+        "product": "로이어 크림", "title": "일곱 살이 혼자 열기엔 버거운 크림 뚜껑 두 달 써 본 기록",
+        "body": "두 달 써 보니 향은 좋고 흡수가 빨랐어요.", "quote": "향은 은은해요",
+        "preset": "rose", "reason": "뷰티 리뷰라서"}
+    product_card = cardmaker.from_draft({"gemini_api_key": "AIzaFAKE"}, "로이어 크림 두 달 후기",
+                                        "요즘 아이 크림을 바꿔 봤어요. 뚜껑이 커서 좋았어요.",
+                                        ["#크림"], "로이어 크림 50ml 후기")
+    check("제미나이 카드 제목도 제품 이름만", product_card["card"]["title"] == "로이어 크림",
+          product_card["card"]["title"])
+    check("카드 본문은 그대로", "두 달 써 보니" in product_card["card"]["body"],
+          product_card["card"]["body"])
+    gemini.generate_json = lambda *a, **k: {
+        "title": "일곱 살 손엔 뻑뻑한 치약 뚜껑", "body": "일주일 써 보니 향은 좋고 거품은 적었어요.",
         "quote": "향은 은은해요", "preset": "rose", "reason": "뷰티 리뷰라서"}
     made_card = cardmaker.from_draft({"gemini_api_key": "AIzaFAKE", "model": "gemini-3.5-flash-lite"},
                                      "치약 후기", "요즘 아들 치약을 바꿔 봤어요. 뚜껑이 뻑뻑해요.")

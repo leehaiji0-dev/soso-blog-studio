@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>소소 블로그 스튜디오 v4.5.0</title>
+<title>소소 블로그 스튜디오 v4.5.1</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
     <div class="brand-text">
       <div class="title-row">
         <h1>소소 블로그 스튜디오</h1>
-        <span class="version-badge" id="appVersion" title="지금 실행 중인 버전">v4.5.0</span>
+        <span class="version-badge" id="appVersion" title="지금 실행 중인 버전">v4.5.1</span>
       </div>
       <p>글감부터 카드 이미지까지, 한 페이지에서</p>
     </div>
@@ -416,7 +416,8 @@
         <span class="muted small">글 앞부분에 넣을 정사각형 카드 800×800</span>
       </div>
       <p class="hint">원고를 다 쓴 뒤 <b>[원고 읽고 다시 채우기]</b>를 누르면 제미나이가 본문을 읽고
-        카드 제목·부제·어울리는 디자인까지 채워 줘요. 글자를 고치면 오른쪽 카드가 바로 다시 그려져요.</p>
+        카드 제목·부제·어울리는 디자인까지 채워 줘요. 카드 제목에는 제품 이름만 들어가고,
+        느낌과 결론은 본문에 담아요. 글자를 고치면 오른쪽 카드가 바로 다시 그려져요.</p>
       <div class="card-maker">
         <div class="maker-form">
           <label class="label" for="cardTitlePick">추천 제목에서 고르기 <span class="muted small">(원고를 쓰면 채워져요)</span></label>
@@ -424,8 +425,8 @@
             <option value="">직접 입력</option>
           </select>
 
-          <label class="label" for="cardTitle">카드 제목</label>
-          <textarea id="cardTitle" rows="2" maxlength="80" placeholder="예) 일곱 살이 혼자 쓰기엔 뚜껑이 뻑뻑한 어린이 치약"></textarea>
+          <label class="label" for="cardTitle">카드 제목 <span class="muted small">(제품 이름만)</span></label>
+          <textarea id="cardTitle" rows="2" maxlength="80" placeholder="예) 로이어 크림"></textarea>
 
           <label class="label" for="cardBody">카드 본문 <span class="muted small">(한두 줄)</span></label>
           <textarea id="cardBody" rows="3" maxlength="140" placeholder="예) 뚜껑부터 향까지, 일주일 써 보고 남긴 솔직한 기록"></textarea>

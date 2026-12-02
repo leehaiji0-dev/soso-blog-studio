@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""완성된 원고를 읽고 초반 카드(정사각형)의 글자와 디자인을 골라 준다 (v4.4).
+"""완성된 원고를 읽고 초반 카드(정사각형)의 글자와 디자인을 골라 준다 (v4.5.1).
 
 - 제미나이 키가 있으면 본문을 직접 읽고 카드 제목·본문·디자인을 뽑는다.
-- 키가 없거나 호출이 실패하면 첫 문장과 제목에서 조용히 뽑아 채운다. (화면은 멈추지 않는다)
+- 카드 제목은 제품(대상) 이름만 넣는다. 수식어·부제·긴 문장은 본문으로 보낸다. (v4.5.1)
+- 키가 없거나 호출이 실패하면 검색어·제목에서 조용히 뽑아 채운다. (화면은 멈추지 않는다)
 - 카드 비율은 정사각형(800×800, 저장은 1600×1600)이고, 디자인은 7가지 프리셋 가운데 하나다.
 표준 라이브러리만 쓴다.
 """
@@ -28,6 +29,9 @@ DEFAULT_PRESET = "cream"
 TITLE_MAX = 40
 BODY_MAX = 90
 QUOTE_MAX = 24
+# v4.5.1: 카드 제목에는 제품 이름만 넣는다. (긴 문장은 본문으로)
+PRODUCT_MAX = 24
+PRODUCT_MAX_WORDS = 3
 
 # 글에 이런 말이 있으면 그 분위기의 디자인을 먼저 고른다. (키 없이도 쓸 수 있는 작은 규칙)
 PRESET_HINTS = (
@@ -48,6 +52,16 @@ PRESET_HINTS = (
 EMOJI_RE = re.compile(
     "[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u2B00-\u2BFF\u2190-\u21FF\u25A0-\u25FF\u200B-\u200D]")
 DECOR_RE = re.compile(r"^\s*(#+|\*+|-{2,}|>{1,}|\d+[).])\s*")
+# 제품 이름에 붙는 군더더기 — 카드 제목에는 남기지 않는다. (v4.5.1)
+# 낱말 단위로 지우기 때문에 '정리함'처럼 제품 이름 안에 든 글자는 건드리지 않는다.
+TITLE_NOISE_WORDS = frozenset((
+    "후기", "솔직", "솔직후기", "리뷰", "사용기", "사용후기", "실사용후기", "써본후기", "내돈내산",
+    "체험단", "추천", "비교", "순위", "총정리", "정리", "장단점", "구매", "최저가", "특가",
+    "할인", "세일", "무료배송",
+))
+TITLE_UNIT_RE = re.compile(r"^\d+(?:\.\d+)?(?:개월|주일|주|일|시간|차|번|회|매|개|ml|mL|g|kg|L)$")
+# 제품 이름 뒤에 붙는 부제는 버린다. (v4.5.1)
+TITLE_SPLIT_RE = re.compile(r"[,|/·:;!?\n]|–|—| - |\(")
 
 
 def clean_text(value, limit: int = 60) -> str:
@@ -64,6 +78,29 @@ def clean_text(value, limit: int = 60) -> str:
 def normalize_preset(value) -> str:
     key = str(value or "").strip().lower()
     return key if key in PRESET_IDS else ""
+
+
+def product_name(*values) -> str:
+    """카드 제목에 쓸 제품(또는 대상) 이름만 남긴다. (v4.5.1)
+
+    노릴 검색어·글 제목·제미나이가 뽑은 제품 이름을 차례로 보면서
+    부제, 후기·추천 같은 군더더기, 용량·기간 표기를 걷어 낸다.
+    세 단어를 넘는 문장은 제품 이름이 아니라고 보고 건너뛴다.
+    찾지 못하면 빈 문자열을 돌려주고, 부르는 쪽이 원래 제목으로 채운다.
+    """
+    for value in values:
+        text = clean_text(value, 120)
+        if not text:
+            continue
+        head = TITLE_SPLIT_RE.split(text)[0]
+        words = [word for word in head.split()
+                 if word not in TITLE_NOISE_WORDS and not TITLE_UNIT_RE.match(word)]
+        if not words or len(words) > PRODUCT_MAX_WORDS:
+            continue
+        head = " ".join(words)[:PRODUCT_MAX].strip()
+        if len(head) >= 2:
+            return head
+    return ""
 
 
 def guess_preset(text: str) -> str:
@@ -94,13 +131,16 @@ def fallback_card(title: str, body: str, tags=None, keyword: str = "") -> dict:
     headline = clean_text(title, 160)
     if not headline:
         headline = _first_sentence(body, 60)
-    card_title = clean_text(headline, TITLE_MAX)
-    # 제목이 너무 길면 단어 경계에서 26자 안으로 줄인다.
-    if len(card_title) > 26:
-        cut = card_title[:26].rstrip()
-        if " " in cut[10:]:
-            cut = cut[:cut.rfind(" ")]
-        card_title = cut
+    # v4.5.1: 검색어나 제목에서 제품 이름만 뽑아 카드 제목에 넣는다.
+    card_title = product_name(keyword, title)
+    if not card_title:
+        card_title = clean_text(headline, TITLE_MAX)
+        # 제품 이름을 못 찾았을 때만 제목이 너무 길면 단어 경계에서 26자 안으로 줄인다.
+        if len(card_title) > 26:
+            cut = card_title[:26].rstrip()
+            if " " in cut[10:]:
+                cut = cut[:cut.rfind(" ")]
+            card_title = cut
 
     card_body = clean_text(_first_sentence(body, BODY_MAX), BODY_MAX)
     if card_body and card_title and card_body[:14] == card_title[:14]:
@@ -146,7 +186,10 @@ def from_draft(cfg: dict, title: str, body: str, tags=None, keyword: str = "",
 
     if not isinstance(data, dict):
         data = {}
-    card_title = clean_text(data.get("title"), TITLE_MAX) or fallback["title"]
+    # v4.5.1: 제미나이가 뽑은 제품 이름(product)을 먼저 쓰고, 없으면 검색어·제목에서 뽑는다.
+    # 카드 제목에는 제품 이름만 넣고, 제미나이가 쓴 설명은 본문으로 넘긴다.
+    product = product_name(data.get("product"), keyword, data.get("title"))
+    card_title = product or fallback["title"] or clean_text(data.get("title"), TITLE_MAX)
     card_body = clean_text(data.get("body"), BODY_MAX) or fallback["body"]
     quote = clean_text(data.get("quote"), QUOTE_MAX)
     preset = normalize_preset(data.get("preset")) or fallback["preset"]

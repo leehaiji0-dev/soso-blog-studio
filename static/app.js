@@ -1589,6 +1589,11 @@ const CARD_SIZE = 800;
 const CARD_SCALE = 2;
 const CARD_FONT = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Pretendard", sans-serif';
 const CARD_SERIF = '"Nanum Myeongjo", "Batang", "바탕", "Georgia", serif';
+// v4.5.1: 카드 제목에서 걷어 낼 군더더기 (낱말 단위)
+const CARD_NOISE_WORDS = new Set(['후기', '솔직', '솔직후기', '리뷰', '사용기', '사용후기', '실사용후기',
+  '써본후기', '내돈내산', '체험단', '추천', '비교', '순위', '총정리', '정리', '장단점', '구매',
+  '최저가', '특가', '할인', '세일', '무료배송']);
+const CARD_UNIT_RE = /^\d+(?:\.\d+)?(?:개월|주일|주|일|시간|차|번|회|매|개|ml|mL|g|kg|L)$/;
 
 const CARD_PRESETS = {
   cream: { bg: 'linear', bgTop: '#fdf7ec', bgBottom: '#f2e0c6', ink: '#3b322b', sub: '#6b5847',
@@ -1988,6 +1993,17 @@ function cardExcerpt(text) {
   return '';
 }
 
+function simpleCardTitle(value) {
+  // v4.5.1: 카드 제목에는 제품(대상) 이름만 넣는다. 부제·후기·용량 같은 군더더기는 걷어 낸다.
+  let text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  text = text.split(/[,|/·:;!?\n]|–|—| - |\(/)[0];
+  const words = text.split(' ').map((word) => word.replace(/^[.!?~]+|[.!?~]+$/g, ''))
+    .filter((word) => word && !CARD_NOISE_WORDS.has(word) && !CARD_UNIT_RE.test(word));
+  if (!words.length || words.length > 3) return '';
+  return words.join(' ').slice(0, 24);
+}
+
 function setPreset(preset) {
   if (!CARD_PRESETS[preset]) return;
   state.cardPreset = preset;
@@ -2006,7 +2022,11 @@ function fillCardFromResult(result) {
   if (titlePick) titlePick.value = titles.length ? '0' : '';
   const sourceTitle = ($('#sourceTitle').textContent || '').trim();
   const fallback = sourceTitle && sourceTitle !== '-' ? sourceTitle : '';
-  $('#cardTitle').value = (titles[0] || fallback).slice(0, CARD_TITLE_MAX);
+  const keyword = ($('#keywordInput') && $('#keywordInput').value.trim()) || '';
+  const picked = titles[0] || fallback;
+  // 제품 이름만 카드 제목에 넣고, 아니면 고른 제목을 그대로 쓴다.
+  $('#cardTitle').value = (simpleCardTitle(keyword) || simpleCardTitle(picked) || picked)
+    .slice(0, CARD_TITLE_MAX);
   $('#cardBody').value = cardExcerpt($('#bodyText').value || result.body || '').slice(0, CARD_BODY_MAX);
   drawCard();
 }
@@ -2066,7 +2086,8 @@ $('#cardTitlePick').addEventListener('change', (ev) => {
   const index = ev.target.value;
   const titles = (state.result && state.result.titles) || [];
   if (index === '' || !titles[Number(index)]) return;
-  $('#cardTitle').value = String(titles[Number(index)]).slice(0, CARD_TITLE_MAX);
+  const picked = String(titles[Number(index)]);
+  $('#cardTitle').value = (simpleCardTitle(picked) || picked).slice(0, CARD_TITLE_MAX);
   drawCard();
 });
 

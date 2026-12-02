@@ -51,7 +51,7 @@ echo "  GET /../server.py -> $code (차단 기대)"
 echo "== 1. 기본 =="
 curl -s "$BASE/api/health" -o "$OUT/health.json"
 check "GET /api/health" '"ok": true' "$OUT/health.json"
-check "버전 4.5.0" '"version": "4.5.0"' "$OUT/health.json"
+check "버전 4.5.1" '"version": "4.5.1"' "$OUT/health.json"
 check "앱 이름" '"name": "소소 블로그 스튜디오"' "$OUT/health.json"
 curl -s "$BASE/api/config" -o "$OUT/config.json"
 check "GET /api/config" '"blog_id": "leehaiji0"' "$OUT/config.json"
@@ -280,12 +280,25 @@ python3 - "$OUT/card_draft.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
 assert data["ok"] and data["card"]["title"], data
+assert data["card"]["title"] == "아들 치약", data["card"]["title"]
 assert len(data["presets"]) == 7, data["presets"]
 assert data["card"]["preset"] in [p["id"] for p in data["presets"]]
 print("  OK   카드 응답 검사", data["card"]["preset"])
 PY
 post /api/card/from-draft '{}' card_empty.json >/dev/null
 check "빈 카드 요청 400" '원고' "$OUT/card_empty.json"
+
+# v4.5.1: 카드 제목에는 제품 이름만
+post /api/card/from-draft '{"title":"로이어 크림 50ml 솔직후기, 두 달 써 봤어요","body":"요즘 아이 크림을 바꿔 봤어요. 향이 은은하고 흡수가 빨랐어요. 뚜껑도 커서 좋았어요.","tags":["#크림"],"keyword":"로이어 크림 50ml 후기"}' card_v451.json >/dev/null
+python3 - "$OUT/card_v451.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+card = data["card"]
+assert data["ok"], data
+assert card["title"] == "로이어 크림", card["title"]
+assert len(card["body"]) > 5, card["body"]
+print("  OK   카드 제목은 제품 이름만", card["title"])
+PY
 curl -s "$BASE/api/card/presets" -o "$OUT/card_presets.json"
 check "GET /api/card/presets" '"sand"' "$OUT/card_presets.json"
 post /api/free-images/suggest '{"title":"풋크림 후기","body":"겨울마다 발뒤꿈치가 갈라져서 크림을 바꿨어요.","type":"review"}' img_suggest43.json >/dev/null

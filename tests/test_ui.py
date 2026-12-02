@@ -406,7 +406,7 @@ def main():
                 fake(route, {
                     "ok": True, "used_gemini": True, "model": "gemini-3.5-flash-lite",
                     "message": "제미나이가 원고를 읽고 카드 글자와 디자인을 골랐어요.",
-                    "card": {"title": "일곱 살 손엔 뻑뻑한 치약 뚜껑",
+                    "card": {"product": "어린이 치약", "title": "어린이 치약",
                              "body": "향은 은은하고 거품은 적었어요",
                              "quote": "일주일 써 본 기록", "preset": "rose",
                              "reason": "화장품 리뷰라서 로즈 코랄을 골랐어요."},
@@ -552,8 +552,8 @@ def main():
             page.wait_for_timeout(700)
 
             # ---------------------------------------------------- v4.2 · 한 페이지 + 키워드 탭
-            check("첫 화면 제목에 v4.5.0", "v4.5.0" in page.title(), page.title())
-            check("헤더 버전 배지 v4.5.0", page.inner_text("#appVersion").strip() == "v4.5.0",
+            check("첫 화면 제목에 v4.5.1", "v4.5.1" in page.title(), page.title())
+            check("헤더 버전 배지 v4.5.1", page.inner_text("#appVersion").strip() == "v4.5.1",
                   page.inner_text("#appVersion"))
             check("상단 화면 탭 2개", page.locator("#viewTabs .tab").count() == 2,
                   str(page.locator("#viewTabs .tab").count()))
@@ -962,15 +962,21 @@ def main():
             page.locator("#sec-write").screenshot(path=str(SHOTS / "03-write.png"))
 
             # ---------------------------------------------------- 4. 카드 이미지 (v4.4: 정사각형 800×800)
-            check("카드 제목 자동 채움", len(page.input_value("#cardTitle")) > 10,
+            check("카드 제목 자동 채움", len(page.input_value("#cardTitle")) > 0,
                   page.input_value("#cardTitle")[:40])
+            check("카드 제목 칸은 제품 이름만", "제품 이름만" in page.inner_text("label[for='cardTitle']"),
+                  page.inner_text("label[for='cardTitle']"))
             check("카드 본문 자동 채움", len(page.input_value("#cardBody")) > 10,
                   page.input_value("#cardBody")[:50])
             check("원고를 읽고 카드 채움", bool(card_requests)
                   and len(card_requests[-1].get("body") or "") > 500,
                   "%d자" % len(card_requests[-1].get("body") or "") if card_requests else "요청 없음")
-            check("카드 제목은 제미나이가 고른 값", page.input_value("#cardTitle") == "일곱 살 손엔 뻑뻑한 치약 뚜껑",
+            check("카드 제목은 제품 이름만", page.input_value("#cardTitle") == "어린이 치약",
                   page.input_value("#cardTitle"))
+            check("화면에서도 제품 이름만 남김",
+                  page.evaluate("() => simpleCardTitle('로이어 크림 50ml 솔직후기')") == "로이어 크림"
+                  and page.evaluate("() => simpleCardTitle('일곱 살이 혼자 열기엔 버거운 치약 뚜껑')") == "",
+                  page.evaluate("() => simpleCardTitle('로이어 크림 50ml 솔직후기')"))
             check("원고에 맞는 디자인 자동 선택", "active" in (
                 page.get_attribute("#presetRow .preset[data-preset='rose']", "class") or ""),
                 page.get_attribute("#presetRow .preset[data-preset='rose']", "class") or "")
@@ -1071,7 +1077,7 @@ def main():
             check("원고 읽고 카드·사진 버튼", len(card_requests) == card_before + 1
                   and len(img_suggest_requests) == img_before + 1,
                   "%d / %d" % (len(card_requests), len(img_suggest_requests)))
-            check("한 번에 카드가 다시 채워짐", page.input_value("#cardTitle") == "일곱 살 손엔 뻑뻑한 치약 뚜껑",
+            check("한 번에 카드가 다시 채워짐", page.input_value("#cardTitle") == "어린이 치약",
                   page.input_value("#cardTitle"))
 
             # ---------------------------------------------------- 보관함

@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------
+# 내 설정과 내가 쓴 글 (절대 GitHub 에 올리지 않는다)
+#   data/config.json   제미나이·네이버·펙셀스·픽사베이 키
+#   data/posts/*.json  저장한 원고와 글감
+#   data/*.json        말투 학습함, 소스 목록, 블로그 캐시
+# ---------------------------------------------------------------
+data/
+data/**
+
+# 파이썬이 만드는 파일
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+build/
+dist/
+
+# 시험을 돌리면 생기는 산출물
+tests/out/
+tests/tmp-data/
+
+# 윈도우·맥이 만드는 파일
+Thumbs.db
+ehthumbs.db
+desktop.ini
+.DS_Store
+._*
+
+# 로그와 임시 파일
+*.log
+*.bak
+*.tmp
+*.swp
+*~
+
+# 가상환경과 개인 설정
+.venv/
+venv/
+env/
+.env

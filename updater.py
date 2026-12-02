@@ -17,7 +17,6 @@ import io
 import json
 import os
 import shutil
-import socket
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -36,8 +35,6 @@ TIMEOUT_ZIP = 60       # 코드 압축 파일은 넉넉히.
 ROOT = Path(__file__).resolve().parent
 # 통째로 지키는 폴더 (이름은 대소문자 구분 없이 본다)
 PROTECTED = ("data",)
-# 절대 덮어쓰지 않는 파일
-PROTECTED_FILES = ("data",)
 SKIP_DIRS = ("__pycache__",)
 
 

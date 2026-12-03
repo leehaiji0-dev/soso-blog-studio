@@ -869,11 +869,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("응답에 실제 쓴 모델", status == 200 and payload.get("model") == "gemini-3.8-flash"
           and payload["meta"].get("requested_model") == "gemini-3.8-flash", str(payload.get("model")))
 
-print("== 버전 표시 (v4.5.1) ==")
+print("== 버전 표시 (v4.6.0) ==")
 status, payload = api.handle("GET", "/api/health", {}, b"")
-check("GET /api/health 4.5.1", status == 200 and payload.get("version") == "4.5.1",
+check("GET /api/health 4.6.0", status == 200 and payload.get("version") == "4.6.0",
       str(payload.get("version")))
-check("서버 상수도 4.5.1", api.VERSION == "4.5.1")
+check("서버 상수도 4.6.0", api.VERSION == "4.6.0")
 
 print("== 내 말투 학습함 (v4) ==")
 EXAMPLE_BODY = ("요즘 일곱 살 아들이 쓰는 치약을 바꿔 봤어요.\n\n"
@@ -1695,7 +1695,8 @@ check("늘리기 프롬프트", "빠진 살을 붙여" in extend_prompt and "1,8
       and "이미 있는 문단은 지우거나" in extend_prompt, extend_prompt[:40])
 card_prompt = prompts.build_card_prompt("제목", "본문입니다.", ["#치약"], "7세 치약")
 check("카드 프롬프트에 디자인 목록", all(word in card_prompt for word in
-      ("cream", "editorial", "charcoal", "sage", "rose", "sky", "sand")))
+      ("cream", "editorial", "charcoal", "sage", "rose", "sky", "sand",
+       "polaroid", "magazine", "grid", "terracotta", "lavender", "olive", "midnight")))
 check("카드 프롬프트 글자 규칙", "제품 이름만" in card_prompt and "30~60자" in card_prompt
       and '"product"' in card_prompt, card_prompt[:60])
 image_prompt = prompts.build_image_query_prompt("치약", "본문", ["#치약"], post_type="review")
@@ -1706,14 +1707,33 @@ check("여행 글만 건물 허용", "여행·나들이·맛집 글" in place_im
       and "건물·거리·풍경·지도" not in place_image_prompt)
 
 print("== v4.3 초반 카드: 원고에서 뽑기 ==")
-check("카드 디자인 7가지", len(cardmaker.CARD_PRESETS) == 7
+check("카드 디자인 14가지", len(cardmaker.CARD_PRESETS) == 14
       and [p["id"] for p in cardmaker.CARD_PRESETS][:3] == ["cream", "editorial", "charcoal"],
       str([p["id"] for p in cardmaker.CARD_PRESETS]))
+check("v4.6.0 새 디자인 7가지가 들어 있음",
+      [p["id"] for p in cardmaker.CARD_PRESETS][7:] ==
+      ["polaroid", "magazine", "grid", "terracotta", "lavender", "olive", "midnight"]
+      and len(set(cardmaker.PRESET_IDS)) == 14, str(cardmaker.PRESET_IDS))
+check("카드가 없어도 추천 용도가 있다", all(p.get("use") and p.get("label") for p in cardmaker.CARD_PRESETS))
 check("화장품 글은 로즈", cardmaker.guess_preset("겨울 풋크림 솔직후기 화장품") == "rose")
 check("육아 글은 스카이", cardmaker.guess_preset("예비초등 가방 준비물") == "sky")
 check("맛집 글은 샌드", cardmaker.guess_preset("강릉 맛집 다녀온 후기") == "sand")
 check("정보 글은 에디토리얼", cardmaker.guess_preset("지원금 신청 방법 총정리") == "editorial")
 check("기본은 크림", cardmaker.guess_preset("") == "cream")
+check("사진·추억 글은 폴라로이드", cardmaker.guess_preset("첫생일 사진 앨범 정리") == "polaroid",
+      cardmaker.guess_preset("첫생일 사진 앨범 정리"))
+check("신제품·화보 글은 매거진", cardmaker.guess_preset("신제품 컬렉션 화보") == "magazine",
+      cardmaker.guess_preset("신제품 컬렉션 화보"))
+check("공부·계획 글은 모눈 노트", cardmaker.guess_preset("공부 계획 노트") == "grid",
+      cardmaker.guess_preset("공부 계획 노트"))
+check("주방·홈카페 글은 테라코타", cardmaker.guess_preset("홈카페 커피 식기") == "terracotta",
+      cardmaker.guess_preset("홈카페 커피 식기"))
+check("선물·향 글은 라벤더", cardmaker.guess_preset("선물 포장 향초") == "lavender",
+      cardmaker.guess_preset("선물 포장 향초"))
+check("장보기 글은 올리브", cardmaker.guess_preset("장보기 채소 반찬") == "olive",
+      cardmaker.guess_preset("장보기 채소 반찬"))
+check("테크 글은 미드나잇", cardmaker.guess_preset("스마트폰 충전기 리뷰") == "midnight",
+      cardmaker.guess_preset("스마트폰 충전기 리뷰"))
 fake_card = cardmaker.fallback_card("일곱 살이 혼자 열기엔 버거운 치약 뚜껑",
                                     "요즘 아들 치약을 바꿔 봤어요.\n\n향은 은은했어요.\n================\n",
                                     ["#치약"])
@@ -1977,12 +1997,12 @@ with tempfile.TemporaryDirectory() as tmp:
                                              "tags": ["#치약"]}).encode("utf-8"))
     check("POST /api/card/from-draft", status == 200 and payload["card"]["title"]
           and payload["card"]["preset"] in cardmaker.PRESET_IDS, str(status))
-    check("카드 API 에 디자인 목록", len(payload.get("presets") or []) == 7)
+    check("카드 API 에 디자인 목록", len(payload.get("presets") or []) == 14)
     status, payload = api.handle("POST", "/api/card/from-draft", {}, b"{}")
     check("빈 카드 요청은 400", status == 400 and "원고" in payload.get("error", ""), str(status))
     status, payload = api.handle("GET", "/api/card/presets", {}, b"")
     check("GET /api/card/presets", status == 200 and payload["default"] == "cream"
-          and len(payload["presets"]) == 7, str(status))
+          and len(payload["presets"]) == 14, str(status))
 
     original_suggest = free_images.suggest
     original_ai = ai_image.generate

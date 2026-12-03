@@ -552,8 +552,8 @@ def main():
             page.wait_for_timeout(700)
 
             # ---------------------------------------------------- v4.2 · 한 페이지 + 키워드 탭
-            check("첫 화면 제목에 v4.5.1", "v4.5.1" in page.title(), page.title())
-            check("헤더 버전 배지 v4.5.1", page.inner_text("#appVersion").strip() == "v4.5.1",
+            check("첫 화면 제목에 v4.6.0", "v4.6.0" in page.title(), page.title())
+            check("헤더 버전 배지 v4.6.0", page.inner_text("#appVersion").strip() == "v4.6.0",
                   page.inner_text("#appVersion"))
             check("상단 화면 탭 2개", page.locator("#viewTabs .tab").count() == 2,
                   str(page.locator("#viewTabs .tab").count()))
@@ -984,8 +984,16 @@ def main():
                   page.inner_text("#cardWhy")[:40])
             check("카드 제목 선택칸", page.locator("#cardTitlePick option").count() == 6,
                   str(page.locator("#cardTitlePick option").count()))
-            check("디자인 7가지", page.locator("#presetRow .preset").count() == 7,
+            check("디자인 14가지", page.locator("#presetRow .preset").count() == 14,
                   str(page.locator("#presetRow .preset").count()))
+            check("디자인 칩이 줄바꿈돼 정리됨", page.evaluate(
+                "() => { const row = document.querySelector('#presetRow');"
+                " const tops = new Set(Array.from(row.querySelectorAll('.preset'))"
+                "   .map((chip) => Math.round(chip.getBoundingClientRect().top)));"
+                " const boxes = Array.from(row.querySelectorAll('.preset')).map((c) => c.getBoundingClientRect());"
+                " const inside = boxes.every((b) => b.left >= row.getBoundingClientRect().left - 1"
+                "   && b.right <= row.getBoundingClientRect().right + 1);"
+                " return tops.size >= 2 && inside; }") is True)
             check("카드 비율 안내", "800×800" in page.inner_text("#cardInfo"), page.inner_text("#cardInfo"))
             dims = page.eval_on_selector("#cardCanvas", "c => [c.width, c.height]")
             check("캔버스 1600×1600", dims == [1600, 1600], str(dims))
@@ -1008,20 +1016,25 @@ def main():
             page.fill("#cardBody", "일주일 써 보니 향은 은은하고 거품은 적었어요")
             page.wait_for_timeout(200)
 
-            # 디자인 7가지가 서로 다르게 그려지는지 + 하나씩 캡처
+            # 디자인 14가지가 서로 다르게 그려지는지 + 하나씩 캡처
             preset_hashes = {}
-            preset_ids = ["cream", "editorial", "charcoal", "sage", "rose", "sky", "sand"]
+            preset_ids = ["cream", "editorial", "charcoal", "sage", "rose", "sky", "sand",
+                          "polaroid", "magazine", "grid", "terracotta", "lavender", "olive", "midnight"]
             for preset_id in preset_ids:
                 page.click("#presetRow .preset[data-preset='%s']" % preset_id)
                 page.wait_for_timeout(180)
                 preset_hashes[preset_id] = canvas_hash(page)
                 page.locator("#cardCanvas").screenshot(
                     path=str(SHOTS / ("05d-preset-%s.png" % preset_id)))
-            check("디자인 7가지가 모두 다름", len(set(preset_hashes.values())) == 7,
+            check("디자인 14가지가 모두 다름", len(set(preset_hashes.values())) == 14,
                   str(list(preset_hashes.values())))
+            check("새 디자인도 캔버스에 그려짐", all(value != 0 for value in preset_hashes.values()))
             check("디자인 이름 표시", "차콜" in page.inner_text("#presetRow")
                   and "로즈" in page.inner_text("#presetRow")
                   and "스카이" in page.inner_text("#presetRow"), page.inner_text("#presetRow")[:60])
+            check("새 디자인 이름 표시", all(name in page.inner_text("#presetRow") for name in
+                  ("폴라로이드", "매거진", "모눈 노트", "테라코타", "라벤더", "올리브", "미드나잇")),
+                  page.inner_text("#presetRow")[:80])
 
             # 아주 긴 글도 카드 폭 안에서 줄바꿈·축소되는지 (캔버스 계산 함수 직접 확인)
             fit_ok = page.evaluate("""() => {

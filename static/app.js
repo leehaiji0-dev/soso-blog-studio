@@ -1587,8 +1587,8 @@ $('#btnSaveExample').addEventListener('click', async () => {
 /* =========================================================== 4. 카드 이미지 */
 const CARD_SIZE = 800;
 const CARD_SCALE = 2;
-const CARD_FONT = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Pretendard", sans-serif';
-const CARD_SERIF = '"Nanum Myeongjo", "Batang", "바탕", "Georgia", serif';
+const CARD_FONT = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
+const CARD_SERIF = '"Nanum Myeongjo", "Batang", "바탕", "Georgia", "Noto Serif KR", "Noto Serif CJK KR", serif';
 // v4.5.1: 카드 제목에서 걷어 낼 군더더기 (낱말 단위)
 const CARD_NOISE_WORDS = new Set(['후기', '솔직', '솔직후기', '리뷰', '사용기', '사용후기', '실사용후기',
   '써본후기', '내돈내산', '체험단', '추천', '비교', '순위', '총정리', '정리', '장단점', '구매',
@@ -1624,8 +1624,31 @@ const CARD_PRESETS = {
     accent: '#8f5b3f', line: '#d6bb99', soft: '#fbf2e6',
     layout: 'center', frame: 'frame', decor: 'corner', label: '소소한 일상과 리뷰',
     titleSize: 50, weight: '700', font: 'sans' },
+  /* ---- v4.6.0: 레이아웃 자체가 다른 디자인 7가지 ---- */
+  polaroid: { style: 'polaroid', bg: 'linear', bgTop: '#efe7db', bgBottom: '#d8c9b5',
+    ink: '#4a3829', sub: '#6f5a46', accent: '#c07a5e', line: '#dccbb6', soft: '#fffdf8',
+    name: '폴라로이드', label: '소소의 기록', titleSize: 54, weight: '700', font: 'serif' },
+  magazine: { style: 'magazine', bg: 'solid', bgTop: '#f6f2ea', bgBottom: '#efe8dc',
+    ink: '#191619', sub: '#55525b', accent: '#cf3f2f', line: '#141316', soft: '#faf8f3',
+    name: '매거진', label: 'DECEMBER STORY', titleSize: 76, weight: '800', font: 'serif' },
+  grid: { style: 'grid', bg: 'solid', bgTop: '#fbfbf6', bgBottom: '#f4f5ee',
+    ink: '#2b3a3f', sub: '#5a6b70', accent: '#3f6f7a', line: '#cfdedd', soft: '#fffdf2',
+    name: '모눈 노트', label: '체크 노트', titleSize: 50, weight: '700', font: 'sans' },
+  terracotta: { style: 'terracotta', bg: 'solid', bgTop: '#f8efe2', bgBottom: '#f2e3d1',
+    ink: '#fdf3e7', sub: '#f6e3cf', accent: '#b06a44', line: '#e3c9ae', soft: '#fdf7ee',
+    name: '테라코타', label: '살림의 기록', titleSize: 50, weight: '700', font: 'serif' },
+  lavender: { style: 'lavender', bg: 'linear', bgTop: '#fdfbff', bgBottom: '#e5daf5',
+    ink: '#3d3055', sub: '#6a5b85', accent: '#8c73c4', line: '#d9cdec', soft: '#ffffff',
+    name: '라벤더', label: '소프트 무드', titleSize: 50, weight: '700', font: 'sans' },
+  olive: { style: 'olive', bg: 'solid', bgTop: '#f5f1e4', bgBottom: '#eee9d8',
+    ink: '#333a26', sub: '#5c6349', accent: '#6b7a4a', line: '#cfcaae', soft: '#faf8ee',
+    name: '올리브', label: '오늘의 장보기', titleSize: 50, weight: '700', font: 'serif' },
+  midnight: { style: 'midnight', bg: 'linear', bgTop: '#17223b', bgBottom: '#0a1020',
+    ink: '#eef2f8', sub: '#a9b6cb', accent: '#c9d6e6', line: '#33415a', soft: '#1d2a44',
+    name: '미드나잇', label: 'TECH NOTE', titleSize: 48, weight: '700', font: 'sans' },
 };
-const CARD_PRESET_ORDER = ['cream', 'editorial', 'charcoal', 'sage', 'rose', 'sky', 'sand'];
+const CARD_PRESET_ORDER = ['cream', 'editorial', 'charcoal', 'sage', 'rose', 'sky', 'sand',
+  'polaroid', 'magazine', 'grid', 'terracotta', 'lavender', 'olive', 'midnight'];
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -1788,6 +1811,778 @@ function drawCardFrame(ctx, preset, W, H) {
   ctx.restore();
 }
 
+/* ---------------------------------------------- v4.6.0: 레이아웃이 다른 카드 디자인 */
+function cardTextState() {
+  return {
+    title: (($('#cardTitle') && $('#cardTitle').value) || '').trim(),
+    body: (($('#cardBody') && $('#cardBody').value) || '').trim(),
+    sign: (($('#cardSign') && $('#cardSign').value) || '').trim(),
+    quote: state.cardQuote || '',
+  };
+}
+
+function cardFamily(preset) {
+  return preset.font === 'serif' ? CARD_SERIF : CARD_FONT;
+}
+
+function fillCardBackground(ctx, preset, W, H) {
+  if (preset.bg === 'solid') {
+    ctx.fillStyle = preset.bgTop;
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  const gradient = ctx.createLinearGradient(0, 0, W, H);
+  gradient.addColorStop(0, preset.bgTop);
+  gradient.addColorStop(1, preset.bgBottom);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, W, H);
+}
+
+// 자간을 넣어 그린다. (가운데·오른쪽 정렬도 지원)
+function drawSpacedText(ctx, text, x, y, spacing, align) {
+  const chars = Array.from(String(text || ''));
+  if (!chars.length) return 0;
+  const widths = chars.map((ch) => ctx.measureText(ch).width);
+  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (chars.length - 1);
+  let cursor = x;
+  if (align === 'center') cursor = x - total / 2;
+  else if (align === 'right') cursor = x - total;
+  const previous = ctx.textAlign;
+  ctx.textAlign = 'left';
+  chars.forEach((ch, index) => {
+    ctx.fillText(ch, cursor, y);
+    cursor += widths[index] + spacing;
+  });
+  ctx.textAlign = previous;
+  return total;
+}
+
+function cardPill(ctx, x, y, w, h, r, fill, stroke, lineWidth) {
+  roundRect(ctx, x, y, w, h, r);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth || 1;
+    ctx.stroke();
+  }
+}
+
+function drawTape(ctx, x, y, deg, w, h) {
+  const width = w || 136;
+  const height = h || 34;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((deg || 0) * Math.PI / 180);
+  ctx.fillStyle = 'rgba(233,214,175,0.9)';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = 'rgba(196,168,120,0.55)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+  ctx.restore();
+}
+
+function drawFlower(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i += 1) {
+    const angle = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.ellipse(x + Math.cos(angle) * r * 0.62, y + Math.sin(angle) * r * 0.62,
+      r * 0.52, r * 0.36, angle, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* 1) 폴라로이드 — 도톰한 화이트 프레임, 테이프, 사진 아래 손글씨 캡션 */
+function drawPolaroidCard(ctx, preset, W, H, c) {
+  ctx.save();
+  fillCardBackground(ctx, preset, W, H);
+  const glow = ctx.createRadialGradient(W * 0.22, H * 0.12, 30, W * 0.22, H * 0.12, 430);
+  glow.addColorStop(0, 'rgba(255,255,255,0.55)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  const cardX = 88;
+  const cardY = 56;
+  const cardW = 624;
+  const cardH = 668;
+  ctx.save();
+  ctx.shadowColor = 'rgba(74,52,32,0.32)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = preset.soft;
+  ctx.fillRect(cardX, cardY, cardW, cardH);
+  ctx.restore();
+
+  const px = cardX + 24;
+  const py = cardY + 24;
+  const pw = cardW - 48;
+  const ph = 452;
+  const photo = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  photo.addColorStop(0, '#f4e2d3');
+  photo.addColorStop(0.55, '#e7ceb9');
+  photo.addColorStop(1, '#cdab8f');
+  ctx.fillStyle = photo;
+  ctx.fillRect(px, py, pw, ph);
+  const sheen = ctx.createLinearGradient(px, py, px, py + ph);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.42)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(px, py, pw, ph);
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px + 9, py + 9, pw - 18, ph - 18);
+
+  const family = cardFamily(preset);
+  const title = fitCanvasText(ctx, c.title, pw - 92, 3, preset.titleSize, 30, '700', family, 1.24);
+  const quote = c.quote ? fitCanvasText(ctx, c.quote, pw - 120, 1, 17, 13, '500', family) : null;
+  const blockH = title.lines.length * title.lineHeight + (quote ? 16 + quote.lineHeight : 0);
+  let ty = py + (ph - blockH) / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = preset.ink;
+  ctx.font = '700 ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, px + pw / 2, ty);
+    ty += title.lineHeight;
+  });
+  if (quote) {
+    ty += 16;
+    ctx.fillStyle = 'rgba(74,56,41,0.72)';
+    ctx.font = '500 ' + quote.size + 'px ' + family;
+    ctx.fillText(quote.lines[0], px + pw / 2, ty);
+  }
+
+  if (c.body) {
+    const body = fitCanvasText(ctx, c.body, cardW - 132, 2, 25, 17, '400', CARD_SERIF, 1.5);
+    ctx.fillStyle = '#5a4636';
+    ctx.font = 'italic 400 ' + body.size + 'px ' + CARD_SERIF;
+    let by = py + ph + 32;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, W / 2, by);
+      by += body.lineHeight;
+    });
+  }
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(150,112,86,0.85)';
+  ctx.font = '500 12px ' + CARD_FONT;
+  drawSpacedText(ctx, 'POLAROID · 2026', cardX + 26, cardY + cardH - 44, 1.8, 'left');
+  if (c.sign) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7d5f48';
+    ctx.font = 'italic 600 24px ' + CARD_SERIF;
+    ctx.fillText('— ' + c.sign, cardX + cardW - 26, cardY + cardH - 54);
+  }
+
+  drawTape(ctx, cardX + 34, cardY - 16, -7, 138, 34);
+  drawTape(ctx, cardX + cardW - 176, cardY - 12, 5, 138, 34);
+  ctx.restore();
+}
+
+/* 2) 매거진 — 마스트헤드·이슈 번호·큰 제목·하단 컬러 블록 */
+function drawMagazineCard(ctx, preset, W, H, c) {
+  ctx.save();
+  ctx.fillStyle = preset.bgTop;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(0,0,0,0.028)';
+  ctx.lineWidth = 1;
+  for (let y = 14; y < H; y += 14) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(W, y + 0.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = preset.accent;
+  ctx.fillRect(0, 0, 18, H);
+
+  const family = cardFamily(preset);
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = preset.ink;
+  ctx.font = '800 16px ' + CARD_FONT;
+  drawSpacedText(ctx, 'SOSO MAGAZINE', 64, 54, 3.2, 'left');
+  ctx.fillStyle = preset.sub;
+  ctx.font = '600 13px ' + CARD_FONT;
+  drawSpacedText(ctx, 'DEC 2026 · NO.12', W - 64, 57, 1.8, 'right');
+  ctx.strokeStyle = preset.ink;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(64, 96);
+  ctx.lineTo(W - 64, 96);
+  ctx.stroke();
+
+  ctx.fillStyle = preset.accent;
+  ctx.font = '800 13px ' + CARD_FONT;
+  drawSpacedText(ctx, String(preset.label || 'STORY').toUpperCase(), 64, 120, 2.4, 'left');
+
+  const title = fitCanvasText(ctx, c.title, W - 128, 3, preset.titleSize, 36, '800', CARD_SERIF, 1.1);
+  let y = 152;
+  ctx.fillStyle = preset.ink;
+  ctx.font = '800 ' + title.size + 'px ' + CARD_SERIF;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, 64, y);
+    y += title.lineHeight;
+  });
+
+  y += 12;
+  ctx.fillStyle = preset.accent;
+  ctx.fillRect(64, y, 64, 5);
+  y += 28;
+
+  if (c.body) {
+    const body = fitCanvasText(ctx, c.body, 560, 3, 24, 16, '400', CARD_FONT, 1.55);
+    ctx.fillStyle = preset.sub;
+    ctx.font = '400 ' + body.size + 'px ' + CARD_FONT;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, 64, y);
+      y += body.lineHeight;
+    });
+  }
+  if (c.quote) {
+    y += 12;
+    ctx.fillStyle = preset.accent;
+    ctx.font = '600 18px ' + CARD_FONT;
+    ctx.fillText(c.quote, 64, y);
+  }
+
+  const blockY = 636;
+  ctx.fillStyle = preset.accent;
+  ctx.fillRect(0, blockY, W, H - blockY);
+  ctx.save();
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = '#fffaf5';
+  ctx.font = '800 116px ' + CARD_SERIF;
+  ctx.textAlign = 'right';
+  ctx.fillText('12', W - 56, blockY + 14);
+  ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fffaf5';
+  ctx.font = '800 34px ' + CARD_SERIF;
+  ctx.fillText(c.sign || '소소', 64, blockY + 34);
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  ctx.font = '600 11px ' + CARD_FONT;
+  drawSpacedText(ctx, 'EVERYDAY NOTES', 64, blockY + 96, 2.2, 'left');
+  ctx.restore();
+  ctx.restore();
+}
+
+/* 3) 모눈 노트 — 모눈 격자, 빨간 여백선, 인덱스 탭, 체크 박스 */
+function drawGridCard(ctx, preset, W, H, c) {
+  ctx.save();
+  ctx.fillStyle = preset.bgTop;
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 1;
+  for (let x = 32; x < W; x += 32) {
+    ctx.strokeStyle = (x % 160 === 0) ? 'rgba(63,111,122,0.20)' : 'rgba(63,111,122,0.085)';
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, H);
+    ctx.stroke();
+  }
+  for (let y = 32; y < H; y += 32) {
+    ctx.strokeStyle = (y % 160 === 0) ? 'rgba(63,111,122,0.20)' : 'rgba(63,111,122,0.085)';
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(W, y + 0.5);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(196,94,74,0.38)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(104, 0);
+  ctx.lineTo(104, H);
+  ctx.stroke();
+
+  const family = cardFamily(preset);
+  ctx.font = '700 14px ' + CARD_FONT;
+  const tabText = preset.label || '노트';
+  const tabW = Math.max(158, ctx.measureText(tabText).width + 54);
+  cardPill(ctx, 48, 42, tabW, 38, 8, preset.accent, null, 0);
+  ctx.fillStyle = 'rgba(63,111,122,0.16)';
+  ctx.fillRect(48, 80, tabW, 4);
+  ctx.fillStyle = '#f7fbf8';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 14px ' + CARD_FONT;
+  ctx.fillText(tabText, 66, 53);
+
+  ctx.fillStyle = 'rgba(63,111,122,0.75)';
+  ctx.font = '600 12px ' + CARD_FONT;
+  drawSpacedText(ctx, 'NO. 04', W - 128, 54, 1.6, 'right');
+
+  const title = fitCanvasText(ctx, c.title, 596, 3, preset.titleSize, 30, '700', family, 1.3);
+  const body = c.body ? fitCanvasText(ctx, c.body, 580, 3, 24, 16, '400', family, 1.55) : null;
+  const quote = c.quote ? fitCanvasText(ctx, c.quote, 540, 1, 18, 13, '500', family) : null;
+  let y = 158;
+  ctx.fillStyle = preset.ink;
+  ctx.font = '700 ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, 132, y);
+    y += title.lineHeight;
+  });
+
+  y += 4;
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#f2d06b';
+  const lastLine = title.lines[title.lines.length - 1] || '';
+  const markW = Math.min(320, Math.max(60, ctx.measureText(lastLine).width));
+  ctx.fillRect(132, y - 2, markW, 10);
+  ctx.restore();
+  y += 32;
+
+  if (body) {
+    ctx.fillStyle = preset.sub;
+    ctx.font = '400 ' + body.size + 'px ' + family;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, 132, y);
+      y += body.lineHeight;
+    });
+  }
+  if (quote) {
+    y += 14;
+    ctx.fillStyle = preset.accent;
+    ctx.font = '500 ' + quote.size + 'px ' + family;
+    ctx.fillText(quote.lines[0], 132, y);
+  }
+
+  ctx.save();
+  ctx.setLineDash([7, 7]);
+  ctx.strokeStyle = 'rgba(63,111,122,0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(132, 676);
+  ctx.lineTo(W - 76, 676);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = preset.accent;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(132, 702, 18, 18);
+  ctx.beginPath();
+  ctx.moveTo(135, 711);
+  ctx.lineTo(140, 717);
+  ctx.lineTo(149, 704);
+  ctx.stroke();
+  if (c.sign) {
+    ctx.fillStyle = preset.accent;
+    ctx.font = '600 22px ' + family;
+    ctx.fillText(c.sign, 162, 700);
+  }
+  ctx.fillStyle = 'rgba(63,111,122,0.65)';
+  ctx.font = '600 11px ' + CARD_FONT;
+  drawSpacedText(ctx, 'GRID NOTE · 2026', W - 76, 706, 1.6, 'right');
+  ctx.restore();
+}
+
+/* 4) 테라코타 아치 — 따뜻한 클레이 아치와 크림 글자 */
+function drawTerracottaCard(ctx, preset, W, H, c) {
+  ctx.save();
+  ctx.fillStyle = preset.bgTop;
+  ctx.fillRect(0, 0, W, H);
+  const halo = ctx.createRadialGradient(680, 110, 10, 680, 110, 320);
+  halo.addColorStop(0, 'rgba(200,138,99,0.30)');
+  halo.addColorStop(1, 'rgba(200,138,99,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, W, H);
+
+  const ax = 148;
+  const aw = 504;
+  const topY = 112;
+  const arcR = aw / 2;
+  const centerY = topY + arcR;
+  ctx.beginPath();
+  ctx.moveTo(ax, H);
+  ctx.lineTo(ax, centerY);
+  ctx.arc(ax + arcR, centerY, arcR, Math.PI, 0, false);
+  ctx.lineTo(ax + aw, H);
+  ctx.closePath();
+  const clay = ctx.createLinearGradient(0, topY, 0, H);
+  clay.addColorStop(0, '#ca8a63');
+  clay.addColorStop(0.55, '#b6734d');
+  clay.addColorStop(1, '#a05b3a');
+  ctx.fillStyle = clay;
+  ctx.fill();
+
+  const inner = 16;
+  const innerR = (aw - inner * 2) / 2;
+  ctx.beginPath();
+  ctx.moveTo(ax + inner, H - 18);
+  ctx.lineTo(ax + inner, centerY + inner);
+  ctx.arc(ax + arcR, centerY + inner, innerR, Math.PI, 0, false);
+  ctx.lineTo(ax + aw - inner, H - 18);
+  ctx.strokeStyle = 'rgba(255,244,230,0.45)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  const family = cardFamily(preset);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const title = fitCanvasText(ctx, c.title, 400, 3, preset.titleSize, 30, '700', family, 1.22);
+  const body = c.body ? fitCanvasText(ctx, c.body, 440, 3, 22, 15, '400', family, 1.55) : null;
+  const quote = c.quote ? fitCanvasText(ctx, c.quote, 420, 1, 17, 13, '500', family) : null;
+  const total = title.lines.length * title.lineHeight
+    + (body ? 30 + body.lines.length * body.lineHeight : 0)
+    + (quote ? 20 + quote.lineHeight : 0);
+  let y = Math.max(196, 430 - total / 2);
+
+  ctx.fillStyle = 'rgba(255,246,236,0.82)';
+  ctx.font = '600 13px ' + CARD_FONT;
+  drawSpacedText(ctx, preset.label || '살림의 기록', W / 2, y - 46, 2.6, 'center');
+
+  ctx.fillStyle = '#fdf3e7';
+  ctx.font = '700 ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, W / 2, y);
+    y += title.lineHeight;
+  });
+
+  if (body) {
+    y += 30;
+    ctx.fillStyle = 'rgba(255,246,236,0.9)';
+    ctx.font = '400 ' + body.size + 'px ' + family;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, W / 2, y);
+      y += body.lineHeight;
+    });
+  }
+  if (quote) {
+    y += 20;
+    ctx.fillStyle = 'rgba(255,238,222,0.9)';
+    ctx.font = '500 ' + quote.size + 'px ' + family;
+    ctx.fillText(quote.lines[0], W / 2, y);
+  }
+
+  if (c.sign) {
+    ctx.fillStyle = 'rgba(255,244,230,0.92)';
+    ctx.font = '600 22px ' + family;
+    ctx.fillText(c.sign, W / 2, 704);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,244,230,0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 30, 738);
+    ctx.lineTo(W / 2 + 30, 738);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(150,84,50,0.85)';
+  ctx.font = '600 11px ' + CARD_FONT;
+  ctx.textAlign = 'left';
+  drawSpacedText(ctx, 'SINCE 2026', 52, 54, 2.2, 'left');
+  ctx.beginPath();
+  ctx.arc(724, 74, 26, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(176,106,68,0.28)';
+  ctx.fill();
+  ctx.restore();
+}
+
+/* 5) 라벤더 — 연보라 그라데이션, 둥근 화이트 패널, 필 라벨, 꽃 장식 */
+function drawLavenderCard(ctx, preset, W, H, c) {
+  ctx.save();
+  fillCardBackground(ctx, preset, W, H);
+  const bloom = ctx.createRadialGradient(120, 700, 20, 120, 700, 340);
+  bloom.addColorStop(0, 'rgba(190,168,232,0.35)');
+  bloom.addColorStop(1, 'rgba(190,168,232,0)');
+  ctx.fillStyle = bloom;
+  ctx.fillRect(0, 0, W, H);
+  drawFlower(ctx, 708, 704, 30, 'rgba(140,115,196,0.32)');
+  drawFlower(ctx, 92, 108, 20, 'rgba(140,115,196,0.22)');
+
+  const px = 80;
+  const py = 96;
+  const pw = 640;
+  const ph = 600;
+  ctx.save();
+  ctx.shadowColor = 'rgba(96,72,140,0.18)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 10;
+  cardPill(ctx, px, py, pw, ph, 38, 'rgba(255,255,255,0.76)', 'rgba(255,255,255,0.92)', 2);
+  ctx.restore();
+
+  const family = cardFamily(preset);
+  ctx.font = '700 14px ' + CARD_FONT;
+  const label = preset.label || '소프트 무드';
+  const pillW = ctx.measureText(label).width + 54;
+  cardPill(ctx, W / 2 - pillW / 2, 72, pillW, 46, 23, preset.accent, null, 0);
+  ctx.fillStyle = '#fffaff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, W / 2, 96);
+
+  const title = fitCanvasText(ctx, c.title, 540, 3, preset.titleSize, 30, '700', family, 1.26);
+  const body = c.body ? fitCanvasText(ctx, c.body, 470, 3, 23, 15, '400', family, 1.55) : null;
+  const quote = c.quote ? fitCanvasText(ctx, c.quote, 440, 1, 17, 13, '500', family) : null;
+  const total = title.lines.length * title.lineHeight + (body ? 30 + body.lines.length * body.lineHeight : 0)
+    + (quote ? 18 + quote.lineHeight : 0);
+  let y = 150 + Math.max(0, (450 - total) / 2);
+
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = preset.ink;
+  ctx.font = '700 ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, W / 2, y);
+    y += title.lineHeight;
+  });
+
+  if (body) {
+    y += 18;
+    ctx.fillStyle = 'rgba(140,115,196,0.55)';
+    ctx.fillRect(W / 2 - 16, y + 4, 32, 2.4);
+    y += 20;
+    ctx.fillStyle = preset.sub;
+    ctx.font = '400 ' + body.size + 'px ' + family;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, W / 2, y);
+      y += body.lineHeight;
+    });
+  }
+  if (quote) {
+    y += 14;
+    ctx.fillStyle = preset.accent;
+    ctx.font = '500 ' + quote.size + 'px ' + family;
+    ctx.fillText(quote.lines[0], W / 2, y);
+  }
+
+  if (c.sign) {
+    ctx.fillStyle = preset.accent;
+    ctx.font = '600 21px ' + family;
+    ctx.fillText('· ' + c.sign + ' ·', W / 2, 634);
+  }
+  ctx.restore();
+}
+
+/* 6) 올리브 린넨 — 올리브 이중 보더, 린넨 결, 올리브 가지 */
+function drawOliveCard(ctx, preset, W, H, c) {
+  ctx.save();
+  ctx.fillStyle = preset.bgTop;
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(107,122,74,0.10)';
+  for (let x = 4; x < W; x += 6) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, H);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(107,122,74,0.055)';
+  for (let y = 3; y < H; y += 6) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(W, y + 0.5);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = preset.accent;
+  ctx.lineWidth = 9;
+  ctx.strokeRect(30, 30, W - 60, H - 60);
+  ctx.strokeStyle = 'rgba(107,122,74,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+  ctx.fillStyle = preset.accent;
+  [[30, 30], [W - 30, 30], [30, H - 30], [W - 30, H - 30]].forEach(([x, y]) => {
+    ctx.fillRect(x - 7, y - 7, 14, 14);
+  });
+
+  const family = cardFamily(preset);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = preset.accent;
+  ctx.font = '700 12px ' + CARD_FONT;
+  drawSpacedText(ctx, preset.label || '올리브 린넨', 84, 90, 2.4, 'left');
+  ctx.fillRect(84, 116, 42, 3);
+
+  const title = fitCanvasText(ctx, c.title, 600, 3, preset.titleSize, 30, '700', family, 1.28);
+  let y = 158;
+  ctx.fillStyle = preset.ink;
+  ctx.font = '700 ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, 84, y);
+    y += title.lineHeight;
+  });
+
+  if (c.body) {
+    y += 22;
+    const body = fitCanvasText(ctx, c.body, 540, 3, 23, 15, '400', family, 1.6);
+    ctx.fillStyle = preset.sub;
+    ctx.font = '400 ' + body.size + 'px ' + family;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, 84, y);
+      y += body.lineHeight;
+    });
+  }
+  if (c.quote) {
+    y += 14;
+    ctx.fillStyle = preset.accent;
+    ctx.font = '600 17px ' + family;
+    ctx.fillText(c.quote, 84, y);
+  }
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(107,122,74,0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(590, 700);
+  ctx.quadraticCurveTo(646, 650, 700, 620);
+  ctx.stroke();
+  for (let i = 0; i < 5; i += 1) {
+    const t = 0.18 + i * 0.17;
+    const bx = 590 + (700 - 590) * t + 6;
+    const by = 700 - 80 * t + Math.sin(t * Math.PI) * -14;
+    ctx.beginPath();
+    ctx.ellipse(bx, by - 16, 9, 22, -0.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(107,122,74,0.85)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(bx + 20, by + 6, 9, 22, 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(107,122,74,0.65)';
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(107,122,74,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(84, 676);
+  ctx.lineTo(148, 676);
+  ctx.stroke();
+  if (c.sign) {
+    ctx.fillStyle = preset.ink;
+    ctx.font = '600 22px ' + family;
+    ctx.fillText(c.sign, 84, 690);
+  }
+  ctx.fillStyle = 'rgba(107,122,74,0.7)';
+  ctx.font = '600 11px ' + CARD_FONT;
+  drawSpacedText(ctx, 'OLIVE LINEN', 152, 694, 2, 'left');
+  ctx.restore();
+}
+
+/* 7) 미드나잇 실버 — 딥 네이비, 실버 라인, 기하 코너 장식 */
+function drawMidnightCard(ctx, preset, W, H, c) {
+  ctx.save();
+  ctx.fillStyle = preset.bgTop;
+  ctx.fillRect(0, 0, W, H);
+  const night = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  night.addColorStop(0, 'rgba(58,82,124,0.55)');
+  night.addColorStop(1, 'rgba(6,10,20,0.9)');
+  ctx.fillStyle = night;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(201,214,230,0.13)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(724, 116, 208, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(724, 116, 148, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(724, 116, 88, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(201,214,230,0.30)';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(34, 34, W - 68, H - 68);
+
+  [[34, 34, 1, 1], [W - 34, 34, -1, 1], [34, H - 34, 1, -1], [W - 34, H - 34, -1, -1]]
+    .forEach(([x, y, dx, dy]) => {
+      ctx.strokeStyle = 'rgba(201,214,230,0.8)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x + dx * 8, y + dy * 48);
+      ctx.lineTo(x + dx * 8, y + dy * 8);
+      ctx.lineTo(x + dx * 48, y + dy * 8);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(201,214,230,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + dx * 18, y + dy * 66);
+      ctx.lineTo(x + dx * 18, y + dy * 18);
+      ctx.lineTo(x + dx * 66, y + dy * 18);
+      ctx.stroke();
+    });
+
+  const family = cardFamily(preset);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = preset.accent;
+  ctx.font = '600 12.5px ' + CARD_FONT;
+  drawSpacedText(ctx, preset.label || 'TECH NOTE', W / 2, 96, 3.4, 'center');
+  ctx.save();
+  ctx.translate(W / 2, 128);
+  ctx.rotate(Math.PI / 4);
+  ctx.strokeStyle = 'rgba(201,214,230,0.6)';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(-6, -6, 12, 12);
+  ctx.restore();
+
+  const title = fitCanvasText(ctx, c.title, 560, 3, preset.titleSize, 28, '700', family, 1.28);
+  const body = c.body ? fitCanvasText(ctx, c.body, 520, 3, 23, 15, '400', family, 1.6) : null;
+  const quote = c.quote ? fitCanvasText(ctx, c.quote, 480, 1, 17, 13, '500', family) : null;
+  const total = title.lines.length * title.lineHeight + (body ? 30 + body.lines.length * body.lineHeight : 0)
+    + (quote ? 18 + quote.lineHeight : 0);
+  let y = 190 + Math.max(0, (400 - total) / 2);
+
+  ctx.fillStyle = preset.ink;
+  ctx.font = '700 ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, W / 2, y);
+    y += title.lineHeight;
+  });
+
+  if (body) {
+    y += 24;
+    ctx.fillStyle = preset.sub;
+    ctx.font = '400 ' + body.size + 'px ' + family;
+    body.lines.forEach((line) => {
+      ctx.fillText(line, W / 2, y);
+      y += body.lineHeight;
+    });
+  }
+  if (quote) {
+    y += 14;
+    ctx.fillStyle = preset.accent;
+    ctx.font = '500 ' + quote.size + 'px ' + family;
+    ctx.fillText(quote.lines[0], W / 2, y);
+  }
+
+  ctx.strokeStyle = 'rgba(201,214,230,0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 70, 674);
+  ctx.lineTo(W / 2 + 70, 674);
+  ctx.stroke();
+  if (c.sign) {
+    ctx.fillStyle = preset.ink;
+    ctx.font = '600 22px ' + family;
+    ctx.fillText(c.sign, W / 2, 694);
+  }
+  ctx.restore();
+}
+
+const CARD_STYLE_PAINTERS = {
+  polaroid: drawPolaroidCard,
+  magazine: drawMagazineCard,
+  grid: drawGridCard,
+  terracotta: drawTerracottaCard,
+  lavender: drawLavenderCard,
+  olive: drawOliveCard,
+  midnight: drawMidnightCard,
+};
+
 function drawCard() {
   const canvas = $('#cardCanvas');
   if (!canvas || !canvas.getContext) return;
@@ -1798,6 +2593,18 @@ function drawCard() {
   canvas.width = W * CARD_SCALE;
   canvas.height = H * CARD_SCALE;
   ctx.setTransform(CARD_SCALE, 0, 0, CARD_SCALE, 0, 0);
+
+  // v4.6.0: 레이아웃이 다른 디자인은 각자의 그리기 함수로 넘긴다.
+  if (preset.style && CARD_STYLE_PAINTERS[preset.style]) {
+    const content = cardTextState();
+    CARD_STYLE_PAINTERS[preset.style](ctx, preset, W, H, content);
+    const info = $('#cardInfo');
+    if (info) {
+      info.textContent = '정사각형 800×800 카드 · 1600×1600 PNG · 제목 ' + content.title.length
+        + '자 · 본문 ' + content.body.length + '자 · 디자인 ' + (preset.name || preset.label || '');
+    }
+    return;
+  }
 
   if (preset.bg === 'solid') {
     ctx.fillStyle = preset.bgTop;

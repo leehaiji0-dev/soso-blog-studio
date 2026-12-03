@@ -51,7 +51,7 @@ echo "  GET /../server.py -> $code (차단 기대)"
 echo "== 1. 기본 =="
 curl -s "$BASE/api/health" -o "$OUT/health.json"
 check "GET /api/health" '"ok": true' "$OUT/health.json"
-check "버전 4.5.1" '"version": "4.5.1"' "$OUT/health.json"
+check "버전 4.6.0" '"version": "4.6.0"' "$OUT/health.json"
 check "앱 이름" '"name": "소소 블로그 스튜디오"' "$OUT/health.json"
 curl -s "$BASE/api/config" -o "$OUT/config.json"
 check "GET /api/config" '"blog_id": "leehaiji0"' "$OUT/config.json"
@@ -281,7 +281,8 @@ import json, sys
 data = json.load(open(sys.argv[1]))
 assert data["ok"] and data["card"]["title"], data
 assert data["card"]["title"] == "아들 치약", data["card"]["title"]
-assert len(data["presets"]) == 7, data["presets"]
+assert len(data["presets"]) == 14, data["presets"]
+assert [p["id"] for p in data["presets"]][7:] == ["polaroid", "magazine", "grid", "terracotta", "lavender", "olive", "midnight"], data["presets"]
 assert data["card"]["preset"] in [p["id"] for p in data["presets"]]
 print("  OK   카드 응답 검사", data["card"]["preset"])
 PY
@@ -301,6 +302,7 @@ print("  OK   카드 제목은 제품 이름만", card["title"])
 PY
 curl -s "$BASE/api/card/presets" -o "$OUT/card_presets.json"
 check "GET /api/card/presets" '"sand"' "$OUT/card_presets.json"
+check "새 디자인도 API 에" '"midnight"' "$OUT/card_presets.json"
 post /api/free-images/suggest '{"title":"풋크림 후기","body":"겨울마다 발뒤꿈치가 갈라져서 크림을 바꿨어요.","type":"review"}' img_suggest43.json >/dev/null
 check "사진 추천 (제품 글)" '"allow_buildings": false' "$OUT/img_suggest43.json"
 post /api/free-images/suggest '{"title":"강릉 바다 여행","body":"동해 바다를 보고 왔어요.","type":"place"}' img_suggest43p.json >/dev/null
@@ -308,8 +310,10 @@ check "사진 추천 (여행 글은 건물 허용)" '"allow_buildings": true' "$
 curl -s "$BASE/" -o "$OUT/index43.html"
 check "길이 선택 칸" 'id="lengthSelect"' "$OUT/index43.html"
 check "길이 기본값 넉넉하게" '<option value="rich" selected>' "$OUT/index43.html"
-check "카드 7가지 디자인" 'data-preset="cream"' "$OUT/index43.html"
+check "카드 14가지 디자인" 'data-preset="cream"' "$OUT/index43.html"
 check "샌드 디자인도 있음" 'data-preset="sand"' "$OUT/index43.html"
+check "폴라로이드 칩" 'data-preset="polaroid"' "$OUT/index43.html"
+check "미드나잇 칩" 'data-preset="midnight"' "$OUT/index43.html"
 check "정사각형 카드 800x800" '정사각형 카드 800×800' "$OUT/index43.html"
 check "카드 캔버스 1600x1600" 'width="1600" height="1600"' "$OUT/index43.html"
 check "네이버 끌어다 놓기 팁" '끌어다 놓으세요' "$OUT/index43.html"

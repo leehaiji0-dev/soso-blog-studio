@@ -458,6 +458,13 @@ def build_card_prompt(title: str, body: str, tags=None, keyword: str = "") -> st
 - rose: 로즈 코랄. 화장품·뷰티·리뷰에 어울린다.
 - sky: 스카이 블루의 깔끔한 톤. 육아 정보·학교·생활정보에 어울린다.
 - sand: 샌드 브라운. 맛집·카페·여행·겨울 살림에 어울린다.
+- polaroid: 폴라로이드 사진 프레임. 흰 테두리·테이프·손글씨 캡션. 사진 많은 추억·기념일·가족 기록에 어울린다.
+- magazine: 매거진 커버. 이슈 번호·큰 제목·하단 컬러 블록. 트렌드·신제품·컬렉션·스타일 글에 어울린다.
+- grid: 모눈 노트. 모눈 격자·인덱스 탭·체크 박스. 공부·계획·체크리스트·정리 노트에 어울린다.
+- terracotta: 테라코타 아치. 따뜻한 클레이 아치와 크림 글자. 살림·주방·홈카페·인테리어 소품에 어울린다.
+- lavender: 라벤더 소프트. 연보라 그라데이션·둥근 화이트 패널. 뷰티·향·선물·감성 리뷰에 어울린다.
+- olive: 올리브 린넨. 올리브 이중 보더·린넨 결·올리브 가지. 식재료·장보기·친환경 살림에 어울린다.
+- midnight: 미드나잇 실버. 딥 네이비 배경·실버 라인·기하 코너. 가전·테크·정보·설정 안내에 어울린다.
 
 아래 JSON 형식으로만 답한다.
 {{
@@ -465,7 +472,7 @@ def build_card_prompt(title: str, body: str, tags=None, keyword: str = "") -> st
   "title": "product 와 같은 제품 이름",
   "body": "카드에 넣을 한두 문장",
   "quote": "작은 한 마디 (없으면 빈 문자열)",
-  "preset": "cream|editorial|charcoal|sage|rose|sky|sand 중 하나",
+  "preset": "cream|editorial|charcoal|sage|rose|sky|sand|polaroid|magazine|grid|terracotta|lavender|olive|midnight 중 하나",
   "reason": "왜 이 디자인인지 한 줄"
 }}"""
 

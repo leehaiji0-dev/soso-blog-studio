@@ -24,7 +24,7 @@ COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 PEXELS_API = "https://api.pexels.com/v1/search"
 PIXABAY_API = "https://pixabay.com/api/"
 
-UA = "SosoBlogStudio/4.5.1 (local desktop blog writing app)"
+UA = "SosoBlogStudio/4.6.0 (local desktop blog writing app)"
 TIMEOUT = 15
 DOWNLOAD_TIMEOUT = 30
 MAX_IMAGE_BYTES = 12_000_000

@@ -765,25 +765,25 @@ select { cursor: pointer; }
   align-items: start;
 }
 .maker-form .label:first-child { margin-top: 0; }
-.preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.preset-row { display: flex; gap: 6px 7px; flex-wrap: wrap; margin-top: 2px; align-content: flex-start; }
 .preset {
   border: 1px solid var(--line);
   background: #fffefb;
   border-radius: 11px;
-  padding: 8px 11px;
-  font-size: 12.5px;
+  padding: 6px 9px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  line-height: 1.35;
+  gap: 6px;
+  line-height: 1.3;
 }
-.preset b { font-size: 12.5px; font-weight: 700; }
-.preset i { font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); }
+.preset b { font-size: 12px; font-weight: 700; }
+.preset i { font-style: normal; font-size: 10.5px; font-weight: 500; color: var(--muted); }
 .preset .swatch {
-  width: 16px; height: 16px;
+  width: 15px; height: 15px;
   border-radius: 5px;
   border: 1px solid rgba(90, 70, 50, 0.18);
   flex: 0 0 auto;
@@ -795,6 +795,17 @@ select { cursor: pointer; }
 .preset.p-rose .swatch { background: linear-gradient(135deg, #fff5f2, #f5d6cd); }
 .preset.p-sky .swatch { background: linear-gradient(135deg, #f8fbff 60%, #4f86b8 60%); }
 .preset.p-sand .swatch { background: linear-gradient(135deg, #f4e5d0, #e2c39c); }
+.preset.p-polaroid .swatch { background: linear-gradient(155deg, #d8c9b5 0 12%, #fffdf8 12% 100%); box-shadow: inset 0 0 0 2px #eadcc9; }
+.preset.p-magazine .swatch { background: linear-gradient(160deg, #f6f2ea 55%, #cf3f2f 55%); }
+.preset.p-grid .swatch {
+  background-color: #fbfbf6;
+  background-image: repeating-linear-gradient(0deg, #cfdedd 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, #cfdedd 0 1px, transparent 1px 4px);
+}
+.preset.p-terracotta .swatch { background: radial-gradient(circle at 50% 108%, #b06a44 0 58%, #f8efe2 58%); }
+.preset.p-lavender .swatch { background: linear-gradient(140deg, #fdfbff, #cbb7ea); }
+.preset.p-olive .swatch { background: #f5f1e4; box-shadow: inset 0 0 0 2px #6b7a4a; }
+.preset.p-midnight .swatch { background: linear-gradient(150deg, #22304d, #0a1020); box-shadow: inset 0 0 0 1px #c9d6e6; }
 .preset:hover { border-color: var(--terra); }
 .preset.active {
   border-color: var(--terra);

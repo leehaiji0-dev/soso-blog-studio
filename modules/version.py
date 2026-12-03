@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DEFAULT_VERSION = "4.5.1"
+DEFAULT_VERSION = "4.6.0"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "version.json"
 
 

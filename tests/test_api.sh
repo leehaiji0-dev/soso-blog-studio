@@ -51,7 +51,7 @@ echo "  GET /../server.py -> $code (차단 기대)"
 echo "== 1. 기본 =="
 curl -s "$BASE/api/health" -o "$OUT/health.json"
 check "GET /api/health" '"ok": true' "$OUT/health.json"
-check "버전 4.6.0" '"version": "4.6.0"' "$OUT/health.json"
+check "버전 4.7.0" '"version": "4.7.0"' "$OUT/health.json"
 check "앱 이름" '"name": "소소 블로그 스튜디오"' "$OUT/health.json"
 curl -s "$BASE/api/config" -o "$OUT/config.json"
 check "GET /api/config" '"blog_id": "leehaiji0"' "$OUT/config.json"
@@ -321,7 +321,35 @@ check "원고 읽고 카드·사진 버튼" 'btnDraftToCard' "$OUT/index43.html"
 check "AI 사진+추천 버튼" 'btnSuggestImagesAi' "$OUT/index43.html"
 
 echo
-echo "== 서버 로그 마지막 8줄 =="
+echo "== 12. v4.7.0 3줄 팩폭 카드 · 글자체 =="
+code=$(curl -s -o "$OUT/font_woff2" -w '%{http_code}' "$BASE/fonts/NanumGothic-Regular.woff2")
+check "GET /fonts/NanumGothic-Regular.woff2" 'wOF2' "$OUT/font_woff2"
+echo "  GET /fonts/NanumGothic-Regular.woff2 -> $code"
+ctype=$(curl -s -o /dev/null -w '%{content_type}' "$BASE/fonts/Jua-Regular.woff2")
+echo "  주아체 content-type: $ctype"
+if [ "$ctype" = "font/woff2" ]; then pass=$((pass+1)); echo "  OK   글꼴 타입 font/woff2"; else fail=$((fail+1)); echo "  FAIL 글꼴 타입 font/woff2 ($ctype)"; fi
+code=$(curl -s -o "$OUT/font_missing" -w '%{http_code}' "$BASE/fonts/없는글꼴.woff2")
+if [ "$code" = "404" ]; then pass=$((pass+1)); echo "  OK   없는 글꼴은 404"; else fail=$((fail+1)); echo "  FAIL 없는 글꼴은 404 ($code)"; fi
+code=$(curl -s -o "$OUT/fonts_traversal" -w '%{http_code}' "$BASE/fonts/../server.py")
+if [ "$code" = "403" ] || [ "$code" = "404" ]; then pass=$((pass+1)); echo "  OK   fonts/ 밖으로 나가는 요청 차단 ($code)"; else fail=$((fail+1)); echo "  FAIL fonts/ 밖 차단 ($code)"; fi
+curl -s "$BASE/fonts.css" -o "$OUT/fonts.css"
+check "GET /fonts.css" "Nanum Pen Script" "$OUT/fonts.css"
+curl -s "$BASE/api/card/fonts" -o "$OUT/card_fonts.json"
+check "GET /api/card/fonts" '"jua"' "$OUT/card_fonts.json"
+check "글자체 6가지" '"pen"' "$OUT/card_fonts.json"
+post /api/card/facts '{"title":"아들 치약","body":"본문입니다.\n\n[소소의 3줄 팩폭 요약]\n솔직히 이건 흠: 뚜껑이 뻑뻑해요.\n이런 분은 사지 마세요: 혼자 짜는 아이.\n내 지갑 재구매 의사: 70%"}' card_facts.json >/dev/null
+check "POST /api/card/facts" '"percent": "70%"' "$OUT/card_facts.json"
+check "세 줄 라벨" '이런 분은 사지 마세요' "$OUT/card_facts.json"
+post /api/card/facts '{}' card_facts_empty.json >/dev/null
+check "빈 팩폭 요청 400" '원고' "$OUT/card_facts_empty.json"
+curl -s "$BASE/" -o "$OUT/index47.html"
+check "글자체 고르는 칸" 'id="fontRow"' "$OUT/index47.html"
+check "3줄 팩폭 카드 칸" 'id="factCanvas"' "$OUT/index47.html"
+check "팩폭 요약 채우기 버튼" 'btnFactFill' "$OUT/index47.html"
+check "[카드 이미지용] 블록" 'id="cardImageBlock"' "$OUT/index47.html"
+check "글자체 6칸" 'data-font="pen"' "$OUT/index47.html"
+
+
 tail -n 8 "$OUT/server.log"
 echo
 echo "결과: 통과 $pass / 실패 $fail"

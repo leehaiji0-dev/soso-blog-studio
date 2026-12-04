@@ -813,6 +813,59 @@ select { cursor: pointer; }
   color: var(--terra-dark);
   box-shadow: 0 0 0 2px rgba(184, 98, 74, 0.12);
 }
+/* v4.7.0 카드 글자체 고르기 */
+.font-row { display: flex; gap: 6px 7px; flex-wrap: wrap; margin-top: 2px; }
+.font-choice {
+  border: 1px solid var(--line);
+  background: #fffefb;
+  border-radius: 11px;
+  padding: 7px 11px 8px;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.25;
+  min-width: 92px;
+  color: var(--ink-soft);
+}
+.font-choice b { font-size: 16px; font-weight: 700; }
+.font-choice i { font-style: normal; font-size: 10.5px; color: var(--muted); font-weight: 500; }
+.font-choice:hover { border-color: var(--terra); }
+.font-choice.active {
+  border-color: var(--terra);
+  background: var(--terra-mist);
+  color: var(--terra-dark);
+  box-shadow: 0 0 0 2px rgba(184, 98, 74, 0.12);
+}
+.font-choice.f-system b { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; }
+.font-choice.f-gothic b { font-family: 'Nanum Gothic', "Malgun Gothic", sans-serif; }
+.font-choice.f-myeongjo b { font-family: 'Nanum Myeongjo', "Batang", serif; }
+.font-choice.f-gowun b { font-family: 'Gowun Batang', "Batang", serif; }
+.font-choice.f-jua b { font-family: 'Jua', "Malgun Gothic", sans-serif; }
+.font-choice.f-pen b { font-family: 'Nanum Pen Script', "Malgun Gothic", cursive; font-size: 19px; }
+
+/* v4.7.0 3줄 팩폭 요약 카드 */
+#factCardBlock .fact-label { font-weight: 700; }
+#factCardBlock textarea { font-family: inherit; }
+
+/* v4.7.0 [카드 이미지용] 결과 블록 */
+.card-image-line { margin: 4px 0 6px; font-size: 13px; }
+.card-image-line b { font-size: 15px; color: var(--ink); }
+.card-image-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 13px;
+  border-radius: 11px;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.card-image-body span { display: block; }
+
 .maker-actions { margin-top: 16px; }
 .card-why { margin: 8px 0 0; }
 .card-tip { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: var(--terra-mist); }
@@ -827,8 +880,8 @@ select { cursor: pointer; }
   background: var(--cream-deep);
   line-height: 0;
 }
-#cardCanvas { width: 100%; height: auto; display: block; aspect-ratio: 1 / 1; }
-.maker-preview #cardInfo { margin-top: 8px; text-align: center; }
+#cardCanvas, #factCanvas { width: 100%; height: auto; display: block; aspect-ratio: 1 / 1; }
+.maker-preview #cardInfo, .maker-preview #factInfo { margin-top: 8px; text-align: center; }
 
 /* ---------------------------------------------------------------- 분석 */
 .source-list { display: grid; gap: 8px; }

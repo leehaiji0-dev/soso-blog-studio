@@ -180,14 +180,22 @@ def start_fixture_server():
     return server, port
 
 
-def canvas_hash(page):
-    return page.evaluate("""() => {
-        const canvas = document.querySelector('#cardCanvas');
+def save_canvas_png(page, selector, path):
+    """캔버스를 1600×1600 PNG 로 저장한다 (화면의 [이미지로 저장]과 같은 그림)."""
+    data_url = page.evaluate("(sel) => document.querySelector(sel).toDataURL('image/png')", selector)
+    raw = base64.b64decode(data_url.split(",", 1)[1])
+    Path(path).write_bytes(raw)
+    return raw
+
+
+def canvas_hash(page, selector="#cardCanvas"):
+    return page.evaluate("""(sel) => {
+        const canvas = document.querySelector(sel);
         const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
         let hash = 0;
         for (let i = 0; i < data.length; i += 97) hash = (hash * 31 + data[i]) >>> 0;
         return hash;
-    }""")
+    }""", selector)
 
 
 def main():
@@ -281,6 +289,12 @@ def main():
                                       "용량과 1회 사용량 확인"],
                         "tags": ["#어린이치약", "#7세치약", "#예비초등", "#내돈내산", "#육아일기",
                                  "#치약추천", "#아이양치", "#불소치약", "#초등준비", "#엄마리뷰"],
+                        "card_title": "어린이 치약",
+                        "card_body": "향은 은은하고 거품은 적었어요\n뚜껑이 일곱 살 손에는 뻑뻑했고요",
+                        "card_image": {"title": "어린이 치약", "found": True,
+                                       "lines": ["향은 은은하고 거품은 적었어요",
+                                                 "뚜껑이 일곱 살 손에는 뻑뻑했고요"],
+                                       "body": "향은 은은하고 거품은 적었어요\n뚜껑이 일곱 살 손에는 뻑뻑했고요"},
                         "internal_links": [{"title": "바렌 시어버터 풋크림 솔직후기",
                                             "link": "https://blog.naver.com/leehaiji0/224480833376",
                                             "where": "마무리에서 겨울 살림 이야기로"}],
@@ -552,8 +566,8 @@ def main():
             page.wait_for_timeout(700)
 
             # ---------------------------------------------------- v4.2 · 한 페이지 + 키워드 탭
-            check("첫 화면 제목에 v4.6.0", "v4.6.0" in page.title(), page.title())
-            check("헤더 버전 배지 v4.6.0", page.inner_text("#appVersion").strip() == "v4.6.0",
+            check("첫 화면 제목에 v4.7.0", "v4.7.0" in page.title(), page.title())
+            check("헤더 버전 배지 v4.7.0", page.inner_text("#appVersion").strip() == "v4.7.0",
                   page.inner_text("#appVersion"))
             check("상단 화면 탭 2개", page.locator("#viewTabs .tab").count() == 2,
                   str(page.locator("#viewTabs .tab").count()))
@@ -1081,6 +1095,120 @@ def main():
             copy_toast = page.inner_text("#toast")
             check("클립보드 복사 또는 저장 안내", ("복사" in copy_toast or "저장" in copy_toast),
                   copy_toast[:60])
+
+            # ---------------------------------------------------- v4.7.0 [카드 이미지용] · 글자체 · 3줄 팩폭 카드
+            check("[카드 이미지용] 블록 보임", page.is_visible("#cardImageBlock"))
+            check("[카드 이미지용] 제목", page.inner_text("#cardImageTitle").strip() == "어린이 치약",
+                  page.inner_text("#cardImageTitle"))
+            check("[카드 이미지용] 본문 두 줄", page.locator("#cardImageBody span").count() == 2,
+                  str(page.locator("#cardImageBody span").count()))
+            page.click("#btnCopyCardImage")
+            page.wait_for_timeout(400)
+            check("[카드 이미지용] 복사 안내", "카드 이미지용" in page.inner_text("#toast"),
+                  page.inner_text("#toast")[:40])
+
+            page.fill("#cardTitle", "")
+            page.fill("#cardBody", "")
+            page.click("#btnCardImageToCard")
+            page.wait_for_timeout(400)
+            check("[카드 이미지용] 카드에 넣기", page.input_value("#cardTitle") == "어린이 치약"
+                  and "거품은 적었어요" in page.input_value("#cardBody"),
+                  page.input_value("#cardTitle") + " / " + page.input_value("#cardBody")[:30])
+
+            check("글자체 6칸", page.locator("#fontRow .font-choice").count() == 6,
+                  str(page.locator("#fontRow .font-choice").count()))
+            check("글자체 이름 표시", all(name in page.inner_text("#fontRow") for name in
+                  ("기본 글꼴", "나눔고딕", "나눔명조", "고운바탕", "주아체", "나눔손글씨")),
+                  page.inner_text("#fontRow")[:60])
+            loaded = page.evaluate("""() => Promise.all(['Nanum Gothic', 'Nanum Myeongjo',
+                'Gowun Batang', 'Jua', 'Nanum Pen Script'].map((family) =>
+                    document.fonts.load('700 40px "' + family + '"').then((list) => list.length > 0)))
+                .then((list) => list)""")
+            check("글꼴 파일이 브라우저에 로드됨", all(loaded), str(loaded))
+
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.fill("#cardTitle", "어린이 치약")
+            page.fill("#cardBody", "뚜껑부터 향까지, 일주일 써 보고 남긴 솔직한 기록")
+            page.wait_for_timeout(300)
+            hash_system = canvas_hash(page)
+            page.click("#fontRow .font-choice[data-font='gothic']")
+            page.wait_for_timeout(700)
+            hash_gothic = canvas_hash(page)
+            check("글자체 고르면 다시 그려짐", hash_gothic != hash_system,
+                  "%s → %s" % (hash_system, hash_gothic))
+            check("고른 글자체가 카드 글꼴로", "Nanum Gothic" in page.evaluate("() => CARD_FONT"),
+                  page.evaluate("() => CARD_FONT")[:50])
+            check("글자체 선택 표시", "active" in (page.get_attribute(
+                "#fontRow .font-choice[data-font='gothic']", "class") or ""))
+            check("글자체 안내 문구", "나눔고딕" in page.inner_text("#cardInfo"),
+                  page.inner_text("#cardInfo"))
+
+            for font_id, name in (("gothic", "나눔고딕"), ("myeongjo", "나눔명조"),
+                                  ("gowun", "고운바탕"), ("jua", "주아체"), ("pen", "나눔손글씨")):
+                page.click("#fontRow .font-choice[data-font='%s']" % font_id)
+                page.wait_for_timeout(650)
+                raw = save_canvas_png(page, "#cardCanvas", SHOTS / ("06b-card-font-%s.png" % font_id))
+                check("글자체 %s 카드 저장" % name, struct.unpack(">II", raw[16:24]) == (1600, 1600)
+                      and name in page.inner_text("#cardInfo"), page.inner_text("#cardInfo")[:40])
+
+            # 3줄 팩폭 요약 카드 — 원고에서 그대로 채운다
+            check("3줄 팩폭 카드 칸", page.locator("#factCardBlock").count() == 1)
+            page.click("#btnFactFill")
+            page.wait_for_timeout(1200)
+            filled = [page.input_value("#factText%d" % n) for n in (1, 2, 3)]
+            check("원고에서 팩폭 3줄 채움", all(filled) and "뚜껑" in filled[0], " / ".join(filled))
+            check("팩폭 3줄 라벨", page.input_value("#factLabel1") == "솔직히 이건 흠"
+                  and page.input_value("#factLabel3") == "내 지갑 재구매 의사",
+                  page.input_value("#factLabel1") + " / " + page.input_value("#factLabel3"))
+            fact_hash = canvas_hash(page, "#factCanvas")
+            check("3줄 카드가 그려짐", fact_hash != 0, str(fact_hash))
+            dims_fact = page.eval_on_selector("#factCanvas", "c => [c.width, c.height]")
+            check("3줄 카드 1600×1600", dims_fact == [1600, 1600], str(dims_fact))
+            check("3줄 카드 안내 문구", "글자체" in page.inner_text("#factInfo"),
+                  page.inner_text("#factInfo")[:50])
+
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.click("#fontRow .font-choice[data-font='gowun']")
+            page.wait_for_timeout(700)
+            save_canvas_png(page, "#factCanvas", SHOTS / "06-fact-card-cream-gowun.png")
+            page.click("#presetRow .preset[data-preset='rose']")
+            page.click("#fontRow .font-choice[data-font='myeongjo']")
+            page.wait_for_timeout(700)
+            save_canvas_png(page, "#factCanvas", SHOTS / "06-fact-card-rose-myeongjo.png")
+            page.click("#presetRow .preset[data-preset='midnight']")
+            page.click("#fontRow .font-choice[data-font='jua']")
+            page.wait_for_timeout(700)
+            save_canvas_png(page, "#factCanvas", SHOTS / "06-fact-card-midnight-jua.png")
+            page.click("#presetRow .preset[data-preset='sand']")
+            page.click("#fontRow .font-choice[data-font='pen']")
+            page.wait_for_timeout(700)
+            save_canvas_png(page, "#factCanvas", SHOTS / "06-fact-card-sand-pen.png")
+            check("3줄 카드 디자인·글자체 함께 바뀜", True)
+
+            page.evaluate("() => { document.querySelector('.topbar').style.position = 'static'; }")
+            page.wait_for_timeout(200)
+            page.locator("#factCardBlock").screenshot(path=str(SHOTS / "06-fact-card-ui.png"))
+            page.evaluate("() => { document.querySelector('.topbar').style.position = ''; }")
+
+            with page.expect_download(timeout=8000) as fact_download_info:
+                page.click("#btnFactDownload")
+            fact_download = fact_download_info.value
+            fact_png = SHOTS / "06-fact-card-download.png"
+            fact_download.save_as(str(fact_png))
+            fact_raw = fact_png.read_bytes()
+            check("3줄 카드 PNG 이름", fact_download.suggested_filename.startswith("소소-팩폭카드-"),
+                  fact_download.suggested_filename)
+            check("3줄 카드 PNG 1600×1600", fact_raw[:8] == b"\x89PNG\r\n\x1a\n"
+                  and struct.unpack(">II", fact_raw[16:24]) == (1600, 1600),
+                  str(struct.unpack(">II", fact_raw[16:24])))
+
+            page.fill("#factText1", "뚜껑이 정말 뻑뻑해서 두 손으로 열었어요")
+            page.wait_for_timeout(400)
+            check("팩폭 글자 고치면 다시 그림", canvas_hash(page, "#factCanvas") != fact_hash)
+
+            page.click("#fontRow .font-choice[data-font='system']")
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.wait_for_timeout(300)
 
             # 원고 읽고 카드 + 사진까지 한 번에
             card_before = len(card_requests)

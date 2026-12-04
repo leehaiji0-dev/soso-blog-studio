@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""완성된 원고를 읽고 초반 카드(정사각형)의 글자와 디자인을 골라 준다 (v4.6.0).
+"""완성된 원고를 읽고 초반 카드(정사각형)의 글자와 디자인을 골라 준다 (v4.7.0).
 
 - 제미나이 키가 있으면 본문을 직접 읽고 카드 제목·본문·디자인을 뽑는다.
 - 카드 제목은 제품(대상) 이름만 넣는다. 수식어·부제·긴 문장은 본문으로 보낸다. (v4.5.1)
@@ -97,6 +97,34 @@ def normalize_preset(value) -> str:
     return key if key in PRESET_IDS else ""
 
 
+# v4.7.0: 카드 글자체. fonts/ 폴더에 함께 넣은 무료 글꼴(SIL OFL)을 화면이 직접 불러 쓴다.
+#   'system' 은 지금까지처럼 윈도우에 깔린 고딕·명조를 쓴다.
+#   files 는 저장소 fonts/ 안의 파일 이름이다. (화면 static/fonts.css 와 같은 이름)
+CARD_FONTS = (
+    {"id": "system", "label": "기본 글꼴", "use": "윈도우 기본 고딕", "family": "", "files": ()},
+    {"id": "gothic", "label": "나눔고딕", "use": "깔끔한 모던 고딕", "family": "Nanum Gothic",
+     "files": ("NanumGothic-Regular.woff2", "NanumGothic-Bold.woff2")},
+    {"id": "myeongjo", "label": "나눔명조", "use": "감성 명조·바탕", "family": "Nanum Myeongjo",
+     "files": ("NanumMyeongjo-Regular.woff2", "NanumMyeongjo-Bold.woff2")},
+    {"id": "gowun", "label": "고운바탕", "use": "부드러운 바탕", "family": "Gowun Batang",
+     "files": ("GowunBatang-Regular.woff2", "GowunBatang-Bold.woff2")},
+    {"id": "jua", "label": "주아체", "use": "동글동글 포인트", "family": "Jua",
+     "files": ("Jua-Regular.woff2",)},
+    {"id": "pen", "label": "나눔손글씨", "use": "손글씨", "family": "Nanum Pen Script",
+     "files": ("NanumPenScript-Regular.woff2",)},
+)
+FONT_IDS = tuple(item["id"] for item in CARD_FONTS)
+DEFAULT_FONT = "system"
+# 카드 이미지용 본문은 3줄까지.
+CARD_LINE_MAX = 3
+CARD_LINE_CHARS = 40
+
+
+def normalize_font(value) -> str:
+    key = str(value or "").strip().lower()
+    return key if key in FONT_IDS else ""
+
+
 def product_name(*values) -> str:
     """카드 제목에 쓸 제품(또는 대상) 이름만 남긴다. (v4.5.1)
 
@@ -118,6 +146,36 @@ def product_name(*values) -> str:
         if len(head) >= 2:
             return head
     return ""
+
+
+def card_lines(value) -> list:
+    """카드 본문을 2~3줄로 나눈다. v4.7.0 [카드 이미지용] 본문 정리에도 쓴다."""
+    text = str(value or "").replace("\r", "")
+    rows = []
+    for raw in re.split(r"\n+", text):
+        line = clean_text(raw, CARD_LINE_CHARS)
+        if line:
+            rows.append(line)
+    if len(rows) <= 1 and rows:
+        # 한 줄로 붙어 오면 문장 단위로 끊어 2~3줄로 만든다.
+        sentences = [clean_text(piece, CARD_LINE_CHARS)
+                     for piece in re.split(r"(?<=[.!?。])\s+", rows[0])]
+        sentences = [piece for piece in sentences if piece]
+        if len(sentences) > 1:
+            rows = sentences
+    return rows[:CARD_LINE_MAX]
+
+
+def card_image_text(title, body, keyword: str = "") -> dict:
+    """원고와 함께 받은 [카드 이미지용] 제목·본문을 카드에 넣을 모양으로 다듬는다.
+
+    제목은 제품 이름만 남기고(없으면 받은 그대로), 본문은 2~3줄로 나눈다.
+    """
+    rows = card_lines(body)
+    heading = product_name(title) or product_name(keyword) or clean_text(title, PRODUCT_MAX)
+    return {"title": heading, "lines": rows,
+            "body": "\n".join(rows)[:BODY_MAX],
+            "found": bool(heading or rows)}
 
 
 def guess_preset(text: str) -> str:

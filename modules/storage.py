@@ -241,6 +241,8 @@ def save_post(payload: dict) -> dict:
         "body": _clean_text(payload.get("body"), 60000),
         "factcheck": _clean_list(payload.get("factcheck"), 20),
         "tags": _clean_list(payload.get("tags"), 20),
+        "card_title": _clean_text(payload.get("card_title"), 40),
+        "card_body": _clean_text(payload.get("card_body"), 200),
         "memo": _clean_text(payload.get("memo"), 20000),
         "type": _clean_text(payload.get("type"), 100),
         "options": {

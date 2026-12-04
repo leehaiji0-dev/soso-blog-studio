@@ -1,0 +1,64 @@
+/* ==========================================================================
+   v4.7.0 카드 글자체
+   fonts/ 폴더에 함께 넣은 무료 한글 글꼴(SIL Open Font License 1.1)을 불러온다.
+   - 나눔고딕 / 나눔명조 / 나눔손글씨 펜: NHN 주식회사
+   - 고운바탕: Gowun Batang Project Authors
+   - 주아체: Jua Project Authors
+   라이선스 전문은 fonts/OFL-*.txt 에 있다.
+   ========================================================================== */
+@font-face {
+  font-family: 'Nanum Gothic';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/NanumGothic-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nanum Gothic';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/NanumGothic-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nanum Myeongjo';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/NanumMyeongjo-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nanum Myeongjo';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/NanumMyeongjo-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Gowun Batang';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/GowunBatang-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Gowun Batang';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/GowunBatang-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Jua';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/Jua-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nanum Pen Script';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('../fonts/NanumPenScript-Regular.woff2') format('woff2');
+}

@@ -24,6 +24,8 @@ from urllib.parse import unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+# v4.7.0: 카드 글자체(무료 한글 글꼴). 화면이 /fonts/... 로 직접 불러 쓴다.
+FONTS_DIR = BASE_DIR / "fonts"
 sys.path.insert(0, str(BASE_DIR))
 
 from modules import api, free_images, storage  # noqa: E402
@@ -42,6 +44,8 @@ MIME_OVERRIDES = {
     ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
     ".ico": "image/x-icon",
     ".txt": "text/plain; charset=utf-8",
 }
@@ -169,14 +173,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/favicon.ico":
             self._send_bytes(204, b"", "image/x-icon", head_only)
             return
-        relative = path.lstrip("/")
-        target = (STATIC_DIR / relative).resolve()
+        # 글자체 파일은 static 바깥 fonts/ 폴더에서 내보낸다.
+        root = FONTS_DIR if path.startswith("/fonts/") else STATIC_DIR
+        relative = path[len("/fonts/"):] if root is FONTS_DIR else path.lstrip("/")
+        target = (root / relative).resolve()
         try:
-            target.relative_to(STATIC_DIR.resolve())
+            target.relative_to(root.resolve())
         except ValueError:
             self._send_json(403, {"ok": False, "error": "접근할 수 없는 경로예요."})
             return
         if not target.is_file():
+            if root is FONTS_DIR:
+                self._send_bytes(404, "글꼴 파일을 찾을 수 없어요.".encode("utf-8"),
+                                 "text/plain; charset=utf-8", head_only)
+                return
             if not Path(path).suffix:
                 target = STATIC_DIR / "index.html"
             if not target.is_file():

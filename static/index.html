@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>소소 블로그 스튜디오 v4.6.0</title>
+<title>소소 블로그 스튜디오 v4.7.0</title>
+<link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -345,6 +346,20 @@
           <div id="tagList" class="chips"></div>
         </div>
 
+        <div class="result-block" id="cardImageBlock">
+          <div class="block-head">
+            <h4>[카드 이미지용]</h4>
+            <button class="btn tiny ghost" id="btnCopyCardImage">복사</button>
+          </div>
+          <p class="muted small">카드 이미지에 그대로 넣을 수 있게 제목과 본문을 따로 적어 뒀어요.</p>
+          <p class="card-image-line">카드 제목 <b id="cardImageTitle">-</b></p>
+          <div class="card-image-body" id="cardImageBody"></div>
+          <div class="row wrap gap">
+            <button class="btn tiny ghost" id="btnCardImageToCard">위 카드에 넣기</button>
+            <button class="btn tiny ghost" id="btnCardImageToFact">팩폭 카드에 넣기</button>
+          </div>
+        </div>
+
         <div class="result-block" id="linksBlock">
           <div class="block-head">
             <h4>내 기존 글 (내부 링크)</h4>
@@ -465,6 +480,21 @@
             <button type="button" class="preset p-midnight" data-preset="midnight" role="radio" aria-checked="false" title="미드나잇 실버">
               <span class="swatch"></span><b>미드나잇</b><i>가전·테크</i></button>
           </div>
+          <label class="label" id="fontLabel">글자체 <span class="muted small">(무료 한글 글꼴 5가지 + 기본 · 두 카드에 함께 적용)</span></label>
+          <div class="font-row" id="fontRow" role="radiogroup" aria-label="카드 글자체">
+            <button type="button" class="font-choice f-system active" data-font="system" role="radio" aria-checked="true" title="윈도우에 깔린 기본 고딕·명조">
+              <b>기본 글꼴</b><i>윈도우 고딕</i></button>
+            <button type="button" class="font-choice f-gothic" data-font="gothic" role="radio" aria-checked="false" title="깔끔한 모던 고딕">
+              <b>나눔고딕</b><i>깔끔한 고딕</i></button>
+            <button type="button" class="font-choice f-myeongjo" data-font="myeongjo" role="radio" aria-checked="false" title="차분한 감성 명조">
+              <b>나눔명조</b><i>감성 명조</i></button>
+            <button type="button" class="font-choice f-gowun" data-font="gowun" role="radio" aria-checked="false" title="부드러운 바탕">
+              <b>고운바탕</b><i>부드러운 바탕</i></button>
+            <button type="button" class="font-choice f-jua" data-font="jua" role="radio" aria-checked="false" title="동글동글 포인트">
+              <b>주아체</b><i>동글동글</i></button>
+            <button type="button" class="font-choice f-pen" data-font="pen" role="radio" aria-checked="false" title="손글씨">
+              <b>나눔손글씨</b><i>손글씨</i></button>
+          </div>
           <p id="cardWhy" class="muted small card-why hidden"></p>
 
           <div class="row wrap gap maker-actions">
@@ -484,6 +514,50 @@
                     aria-label="카드 이미지 미리보기"></canvas>
           </div>
           <p id="cardInfo" class="muted small">정사각형 800×800 카드 · 1600×1600 PNG</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="card step" id="factCardBlock">
+      <div class="block-head">
+        <h3>3줄 팩폭 요약 카드</h3>
+        <span class="muted small">정사각형 1600×1600 · 시그니처 요약 카드</span>
+      </div>
+      <p class="hint">원고 마지막의 <b>[소소의 3줄 팩폭 요약]</b>을 그대로 가져와 세 칸짜리 카드로 만들어요.
+        <b>[원고에서 팩폭 요약 3줄 채우기]</b>를 누르면 자동으로 채워지고, 글자를 고치면 오른쪽 카드가 바로 다시 그려져요.
+        디자인과 글자체는 위 초반 카드에서 고른 것을 그대로 써요.</p>
+      <div class="card-maker">
+        <div class="maker-form">
+          <div class="row wrap gap maker-actions">
+            <button class="btn primary" id="btnFactFill">원고에서 팩폭 요약 3줄 채우기</button>
+          </div>
+
+          <label class="label" for="factLabel1">첫째 줄 <span class="muted small">(이름 · 내용)</span></label>
+          <input id="factLabel1" class="fact-label" type="text" maxlength="24" value="솔직히 이건 흠">
+          <textarea id="factText1" rows="2" maxlength="46" placeholder="예) 뚜껑이 일곱 살 손에는 뻑뻑해요"></textarea>
+
+          <label class="label" for="factLabel2">둘째 줄 <span class="muted small">(이름 · 내용)</span></label>
+          <input id="factLabel2" class="fact-label" type="text" maxlength="24" value="이런 분은 사지 마세요">
+          <textarea id="factText2" rows="2" maxlength="46" placeholder="예) 혼자서 꼭 짜서 써야 하는 아이"></textarea>
+
+          <label class="label" for="factLabel3">셋째 줄 <span class="muted small">(이름 · 내용)</span></label>
+          <input id="factLabel3" class="fact-label" type="text" maxlength="24" value="내 지갑 재구매 의사">
+          <textarea id="factText3" rows="2" maxlength="46" placeholder="예) 70%"></textarea>
+
+          <div class="row wrap gap maker-actions">
+            <button class="btn primary" id="btnFactDownload">이미지로 저장(PNG)</button>
+            <button class="btn ghost" id="btnFactCopy">클립보드 복사</button>
+          </div>
+          <p class="hint card-tip">세 줄이 한눈에 갈리도록 번호와 구분선을 넣었어요.
+            마지막 줄이 퍼센트면 큰 숫자로 강조해요.</p>
+        </div>
+
+        <div class="maker-preview">
+          <div class="canvas-wrap">
+            <canvas id="factCanvas" width="1600" height="1600" data-card-w="800" data-card-h="800"
+                    aria-label="3줄 팩폭 요약 카드 미리보기"></canvas>
+          </div>
+          <p id="factInfo" class="muted small">정사각형 800×800 카드 · 1600×1600 PNG</p>
         </div>
       </div>
     </article>

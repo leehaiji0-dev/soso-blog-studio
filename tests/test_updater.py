@@ -287,11 +287,27 @@ class VersionFileTest(unittest.TestCase):
         """version.json · modules/version.py · 화면 배지가 같은 번호를 보여 줘야 한다."""
         from modules import version
         root = json.loads((BASE / "version.json").read_text(encoding="utf-8"))
-        self.assertEqual(root["version"], "4.6.0")
-        self.assertEqual(version.VERSION, "4.6.0")
-        self.assertEqual(version.DEFAULT_VERSION, "4.6.0")
-        self.assertIn("v4.6.0", (BASE / "static" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(root["version"], "4.7.0")
+        self.assertEqual(version.VERSION, "4.7.0")
+        self.assertEqual(version.DEFAULT_VERSION, "4.7.0")
+        self.assertIn("v4.7.0", (BASE / "static" / "index.html").read_text(encoding="utf-8"))
         self.assertIn("updater.py", (BASE / "실행하기.bat").read_text(encoding="utf-8"))
+
+    def test_update_keeps_data_and_brings_fonts(self):
+        """자동 업데이트가 data 폴더는 두고 글꼴 파일은 새로 받아 와야 한다."""
+        root = make_tree({"version.json": json.dumps({"version": "4.5.0"}),
+                          "server.py": "# 예전 서버\n",
+                          "data/config.json": '{"gemini_api_key": "지켜야 함"}'})
+        data = make_zip({"server.py": "# 새 서버\n",
+                         "fonts/Jua-Regular.woff2": "wOF2",
+                         "static/fonts.css": "@font-face{}",
+                         "data/config.json": '{"gemini_api_key": "새 키"}'})
+        written = updater.apply_zip(data, root=root)
+        self.assertEqual(read(root / "server.py"), "# 새 서버\n")
+        self.assertTrue((root / "fonts" / "Jua-Regular.woff2").is_file())
+        self.assertTrue((root / "static" / "fonts.css").is_file())
+        self.assertNotIn("data/config.json", written)
+        self.assertEqual(read(root / "data" / "config.json"), '{"gemini_api_key": "지켜야 함"}')
 
     def test_updater_has_no_third_party_import(self):
         """표준 라이브러리만 써야 한다 (pip install 없이 실행)."""

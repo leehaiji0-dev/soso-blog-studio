@@ -15,8 +15,8 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
 
-from modules import (ai_image, api, cardmaker, examples, feeds, free_images, gemini,  # noqa: E402
-                     keywordboard, linklearn, myblog, naver, prompts, scraper, storage, topic)
+from modules import (ai_image, api, cardmaker, examples, factcard, feeds, free_images,  # noqa: E402
+                     gemini, keywordboard, linklearn, myblog, naver, prompts, scraper, storage, topic)
 
 passed = 0
 failed = 0
@@ -869,11 +869,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("응답에 실제 쓴 모델", status == 200 and payload.get("model") == "gemini-3.8-flash"
           and payload["meta"].get("requested_model") == "gemini-3.8-flash", str(payload.get("model")))
 
-print("== 버전 표시 (v4.6.0) ==")
+print("== 버전 표시 (v4.7.0) ==")
 status, payload = api.handle("GET", "/api/health", {}, b"")
-check("GET /api/health 4.6.0", status == 200 and payload.get("version") == "4.6.0",
+check("GET /api/health 4.7.0", status == 200 and payload.get("version") == "4.7.0",
       str(payload.get("version")))
-check("서버 상수도 4.6.0", api.VERSION == "4.6.0")
+check("서버 상수도 4.7.0", api.VERSION == "4.7.0")
 
 print("== 내 말투 학습함 (v4) ==")
 EXAMPLE_BODY = ("요즘 일곱 살 아들이 쓰는 치약을 바꿔 봤어요.\n\n"
@@ -2044,6 +2044,144 @@ with tempfile.TemporaryDirectory() as tmp:
         ai_image.generate = original_ai
     check("AI 실패해도 무료 사진 유지", status == 200 and len(payload["images"]) == 1
           and "무료 사진만" in payload["message"], payload["message"][-40:])
+
+print("== v4.7.0 3줄 팩폭 요약 카드 ==")
+DRAFT_WITH_FACTS = (
+    "요즘 일곱 살 아들이 쓰는 치약을 바꿔 봤어요.\n\n"
+    "뚜껑이 뻑뻑해서 혼자서는 잘 안 열리더라고요.\n\n"
+    "[사진 1: 아침에 아이가 혼자 치약을 짜는 모습]\n\n"
+    "[소소의 3줄 팩폭 요약]\n"
+    "솔직히 이건 흠: 뚜껑이 일곱 살 손에는 뻑뻑해요.\n"
+    "이런 분은 사지 마세요: 혼자서 꼭 짜서 써야 하는 아이.\n"
+    "내 지갑 재구매 의사: 70%\n"
+)
+facts = factcard.extract(DRAFT_WITH_FACTS, "아들 치약 후기")
+check("세 줄을 라벨·내용으로 나눔",
+      [row["text"] for row in facts["items"]] == ["뚜껑이 일곱 살 손에는 뻑뻑해요",
+                                                  "혼자서 꼭 짜서 써야 하는 아이", "70%"],
+      str([row["text"] for row in facts["items"]]))
+check("라벨이 카드 칸 이름으로", [row["label"] for row in facts["items"]]
+      == ["솔직히 이건 흠", "이런 분은 사지 마세요", "내 지갑 재구매 의사"],
+      str([row["label"] for row in facts["items"]]))
+check("재구매 퍼센트를 따로", facts["percent"] == "70%", facts["percent"])
+check("원고에서 그대로 가져옴", facts["source"] == "draft" and facts["found"])
+check("사진 자리 안내는 안 가져옴", "사진" not in " ".join(facts["lines"]))
+
+facts2 = factcard.extract(
+    "[소소의 3줄 팩폭 요약]\n- 솔직히 이건 흠：향이 제 취향은 아니었어요\n"
+    "- 이런 분은 사지 마세요: 향에 예민한 분\n- 내 지갑 재구매 의사: 다시 살 의사 40%")
+check("불릿·전각 콜론도 읽음", facts2["items"][0]["text"] == "향이 제 취향은 아니었어요"
+      and facts2["items"][1]["text"] == "향에 예민한 분"
+      and facts2["percent"] == "40%", str([r["text"] for r in facts2["items"]]))
+
+facts3 = factcard.extract("[소소의 3줄 팩폭 요약]\n솔직히 이건 흠: 뚜껑이 뻑뻑해요\n\n[태그]\n#치약 #육아")
+check("다음 섹션 앞에서 멈춤", len([r for r in facts3["items"] if r["text"]]) == 1
+      and "#치약" not in " ".join(facts3["lines"]), str(facts3["lines"]))
+
+facts4 = factcard.extract("본문만 있어요. 그런데 뚜껑이 아쉬웠어요. 혼자 쓰기는 불편했어요.")
+check("3줄이 없으면 본문에서 찾음", facts4["source"] == "guessed"
+      and facts4["items"][0]["text"] and "아쉬" in facts4["items"][0]["text"],
+      facts4["items"][0]["text"])
+check("못 찾으면 빈 채로 두고 안내", factcard.extract("짧은 글")["source"] == "empty"
+      and "직접" in factcard.extract("짧은 글")["message"])
+
+print("== v4.7.0 카드 글자체 ==")
+font_ids = [item["id"] for item in cardmaker.CARD_FONTS]
+check("글자체 기본 + 무료 5가지", font_ids == ["system", "gothic", "myeongjo", "gowun", "jua", "pen"],
+      str(font_ids))
+check("기본 글자체 id", cardmaker.DEFAULT_FONT == "system" and cardmaker.normalize_font("JUA") == "jua")
+check("없는 글자체는 빈 값", cardmaker.normalize_font("comic") == "")
+font_dir = BASE / "fonts"
+missing = []
+for item in cardmaker.CARD_FONTS:
+    for name in item["files"]:
+        path = font_dir / name
+        if not path.is_file() or path.read_bytes()[:4] != b"wOF2":
+            missing.append(name)
+check("글꼴 파일이 fonts/ 에 woff2 로 있음", not missing, str(missing))
+check("글꼴마다 라이선스 문서", all((font_dir / ("OFL-%s.txt" % fam)).is_file()
+                              for fam in ("nanumgothic", "nanummyeongjo", "gowunbatang", "jua",
+                                          "nanumpenscript")))
+css = (BASE / "static" / "fonts.css").read_text(encoding="utf-8")
+check("fonts.css 에 8개 @font-face", css.count("@font-face") == 8, str(css.count("@font-face")))
+check("fonts.css 가 fonts/ 를 가리킴", "../fonts/NanumGothic-Regular.woff2" in css
+      and "../fonts/Jua-Regular.woff2" in css)
+html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+check("화면에 글자체 6칸", html.count('class="font-choice') == 6
+      and 'id="fontRow"' in html, str(html.count('class="font-choice')))
+check("화면이 fonts.css 를 불러옴", 'href="/fonts.css"' in html)
+app_js = (BASE / "static" / "app.js").read_text(encoding="utf-8")
+check("화면 글자체 id 가 서버와 같음", all(("  %s: {" % key) in app_js for key in
+                                   ("system", "gothic", "myeongjo", "gowun", "jua", "pen")))
+check("고른 글자체가 카드 두 종류에 적용",
+      "CARD_FONT = stacks.sans" in app_js and "CARD_SERIF = stacks.serif" in app_js
+      and "function drawFactCard" in app_js and "fontReady(id)" in app_js)
+check("3줄 카드 화면 요소", all(tag in html for tag in ("factCanvas", "btnFactFill", "factText1")))
+
+with tempfile.TemporaryDirectory() as tmp:
+    storage.DATA_DIR = Path(tmp)
+    storage.POSTS_DIR = Path(tmp) / "posts"
+    storage.CONFIG_PATH = Path(tmp) / "config.json"
+    status, payload = api.handle("GET", "/api/card/fonts", {}, b"")
+    check("GET /api/card/fonts", status == 200 and len(payload.get("fonts") or []) == 6
+          and payload.get("default") == "system", str(status))
+    status, payload = api.handle("GET", "/api/card/presets", {}, b"")
+    check("presets 응답에도 글자체", status == 200 and len(payload.get("fonts") or []) == 6)
+    status, payload = api.handle("POST", "/api/card/facts", {},
+                                 json.dumps({"title": "치약", "body": DRAFT_WITH_FACTS}).encode("utf-8"))
+    check("POST /api/card/facts", status == 200 and payload["facts"]["percent"] == "70%",
+          str(status))
+    status, payload = api.handle("POST", "/api/card/facts", {}, b"{}")
+    check("빈 팩폭 요청은 400", status == 400 and "원고" in payload.get("error", ""), str(status))
+
+print("== v4.7.0 [카드 이미지용] ==")
+prompt = prompts.build_generate_prompt(post_type="review", memo="메모", title_hint="", material="글감",
+                                       summary={}, factline=True, chem_view=False)
+check("원고 프롬프트에 [카드 이미지용]", "[카드 이미지용]" in prompt)
+check("카드 제목·본문을 JSON 으로 받음", '"card_title"' in prompt and '"card_body"' in prompt)
+check("태그 밑에 적으라고 함", prompt.index("[카드 이미지용]") < prompt.index("[내 메모 - 이 내용을 반드시 살린다]"))
+image_text = cardmaker.card_image_text("로이어 크림 후기", "향은 좋고 거품은 적었어요\n뚜껑이 뻑뻑했고요\n연습하는 아이에게 맞아요")
+check("카드 이미지용 제목은 제품 이름만", image_text["title"] == "로이어 크림", image_text["title"])
+check("카드 본문은 세 줄", len(image_text["lines"]) == 3, str(image_text["lines"]))
+check("긴 본문도 세 줄까지만", len(cardmaker.card_image_text("크림", "\n".join("줄%d" % i for i in range(1, 6)))["lines"]) == 3)
+
+with tempfile.TemporaryDirectory() as tmp:
+    storage.DATA_DIR = Path(tmp)
+    storage.POSTS_DIR = Path(tmp) / "posts"
+    storage.CONFIG_PATH = Path(tmp) / "config.json"
+    storage.save_config({"gemini_api_key": "AIzaFAKE1234567890", "model": "gemini-3.8-flash"})
+    original_json = gemini.generate_json
+    original_related = myblog.related
+    original_cache = myblog.load_cache
+    myblog.load_cache = lambda: {"posts": []}
+    myblog.related = lambda text, limit=3: []
+    gemini.generate_json = lambda *a, **k: {
+        "titles": ["아들 치약 후기"], "body": "본문입니다. " * 200, "factcheck": [], "tags": ["#치약"],
+        "card_title": "로이어 크림 후기", "card_body": "향은 좋고 거품은 적었어요\n뚜껑이 뻑뻑했고요"}
+    try:
+        status, payload = api.handle("POST", "/api/generate", {},
+                                     json.dumps({"memo": "메모", "keyword": "로이어 크림"}).encode("utf-8"))
+    finally:
+        gemini.generate_json = original_json
+        myblog.related = original_related
+        myblog.load_cache = original_cache
+    result = payload.get("result") or {}
+    check("원고 응답에 [카드 이미지용] 제목", status == 200 and result.get("card_title") == "로이어 크림",
+          str(result.get("card_title")))
+    check("원고 응답에 [카드 이미지용] 본문 두 줄", result.get("card_body", "").count("\n") == 1
+          and result.get("card_image", {}).get("lines"), repr(result.get("card_body")))
+
+    storage.CONFIG_PATH.write_text(json.dumps({"gemini_api_key": "k"}), encoding="utf-8")
+    gemini.generate_json = lambda *a, **k: {"titles": ["t"], "body": "본문입니다. " * 200,
+                                            "factcheck": [], "tags": []}
+    try:
+        status, payload = api.handle("POST", "/api/generate", {},
+                                     json.dumps({"memo": "메모"}).encode("utf-8"))
+    finally:
+        gemini.generate_json = original_json
+    result = payload.get("result") or {}
+    check("카드 글 없이도 원고는 나옴", status == 200 and result.get("card_title") == ""
+          and result.get("card_body") == "", str(status))
 
 print("\n결과: 통과 %d / 실패 %d" % (passed, failed))
 sys.exit(1 if failed else 0)

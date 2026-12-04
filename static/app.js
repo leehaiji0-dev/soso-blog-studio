@@ -24,6 +24,8 @@ const state = {
   exPhotos: [],
   kw: null,
   cardPreset: 'cream',
+  cardFont: 'system',
+  cardImage: { title: '', lines: [] },
   cardQuote: '',
   genStatus: '',
   libFilter: 'all',
@@ -1003,6 +1005,28 @@ function renderResult(result) {
     linkList.appendChild(li);
   });
   $('#linksBlock').classList.toggle('hidden', !(result.internal_links || []).length);
+
+  // v4.7.0: 태그 밑 [카드 이미지용] — 카드 제목(제품 이름)과 본문 2~3줄
+  const cardImage = result.card_image || {};
+  const imageTitle = String(result.card_title || cardImage.title || '').trim();
+  let imageLines = Array.isArray(cardImage.lines) ? cardImage.lines.filter(Boolean) : [];
+  if (!imageLines.length && result.card_body) {
+    imageLines = String(result.card_body).split('\n').map((line) => line.trim()).filter(Boolean);
+  }
+  state.cardImage = { title: imageTitle, lines: imageLines };
+  const imageBlock = $('#cardImageBlock');
+  const imageTitleNode = $('#cardImageTitle');
+  if (imageTitleNode) imageTitleNode.textContent = imageTitle || '-';
+  const imageBodyNode = $('#cardImageBody');
+  if (imageBodyNode) {
+    imageBodyNode.innerHTML = '';
+    imageLines.forEach((line) => imageBodyNode.appendChild(el('span', { text: line })));
+    if (!imageLines.length) {
+      imageBodyNode.appendChild(el('span', { className: 'muted small', text: '카드 본문을 못 받았어요. [원고 읽고 다시 채우기]로 채울 수 있어요.' }));
+    }
+  }
+  if (imageBlock) imageBlock.classList.toggle('hidden', !(imageTitle || imageLines.length));
+
   renderCardTitleOptions(result.titles || []);
 }
 
@@ -1036,6 +1060,41 @@ $('#btnCopyTags').addEventListener('click', () => {
   copyText((state.result.tags || []).join(' '), '태그를');
 });
 
+// v4.7.0: [카드 이미지용] 복사·카드에 넣기
+function applyCardImage() {
+  const image = state.cardImage || {};
+  if (image.title) $('#cardTitle').value = String(image.title).slice(0, CARD_TITLE_MAX);
+  if ((image.lines || []).length) {
+    $('#cardBody').value = image.lines.join(' ').slice(0, CARD_BODY_MAX);
+  }
+  drawCard();
+  drawFactCard();
+  saveDraftLocal();
+}
+
+$('#btnCopyCardImage').addEventListener('click', () => {
+  const image = state.cardImage || {};
+  if (!image.title && !(image.lines || []).length) {
+    toast('카드 이미지용 글이 아직 없어요.', 'warn');
+    return;
+  }
+  const parts = ['[카드 이미지용]', '카드 제목: ' + (image.title || '')];
+  (image.lines || []).forEach((line, index) => parts.push('카드 본문 ' + (index + 1) + ': ' + line));
+  copyText(parts.join('\n'), '카드 이미지용 글을');
+});
+
+$('#btnCardImageToCard').addEventListener('click', () => {
+  applyCardImage();
+  toast('카드 제목과 본문에 넣었어요.');
+});
+
+$('#btnCardImageToFact').addEventListener('click', async () => {
+  applyCardImage();
+  const block = $('#factCardBlock');
+  if (block && block.scrollIntoView) block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  await fillFactFromDraft();
+});
+
 $('#btnCopyAll').addEventListener('click', () => {
   if (!state.result) return;
   const result = state.result;
@@ -1048,6 +1107,12 @@ $('#btnCopyAll').addEventListener('click', () => {
     (result.factcheck || []).forEach((item) => parts.push('- ' + item));
   }
   if ((result.tags || []).length) parts.push('', '[태그]', (result.tags || []).join(' '));
+  const image = state.cardImage || {};
+  if (image.title || (image.lines || []).length) {
+    parts.push('', '[카드 이미지용]');
+    if (image.title) parts.push('카드 제목: ' + image.title);
+    (image.lines || []).forEach((line, index) => parts.push('카드 본문 ' + (index + 1) + ': ' + line));
+  }
   copyText(parts.join('\n'), '전체를');
 });
 
@@ -1066,6 +1131,8 @@ $('#btnSaveDraft').addEventListener('click', async () => {
         body: $('#bodyText').value || '',
         factcheck: state.result.factcheck || [],
         tags: state.result.tags || [],
+        card_title: (state.cardImage && state.cardImage.title) || '',
+        card_body: ((state.cardImage && state.cardImage.lines) || []).join('\n'),
         memo: $('#memoInput').value,
         type: selectedType(),
         options: { factline: $('#optFact').checked, chem_view: $('#optChem').checked },
@@ -1587,8 +1654,62 @@ $('#btnSaveExample').addEventListener('click', async () => {
 /* =========================================================== 4. 카드 이미지 */
 const CARD_SIZE = 800;
 const CARD_SCALE = 2;
-const CARD_FONT = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
-const CARD_SERIF = '"Nanum Myeongjo", "Batang", "바탕", "Georgia", "Noto Serif KR", "Noto Serif CJK KR", serif';
+const CARD_FONT_BASE = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
+const CARD_SERIF_BASE = '"Nanum Myeongjo", "Batang", "바탕", "Georgia", "Noto Serif KR", "Noto Serif CJK KR", serif';
+let CARD_FONT = CARD_FONT_BASE;
+let CARD_SERIF = CARD_SERIF_BASE;
+
+// v4.7.0: 카드 글자체. fonts/ 폴더에 함께 넣은 무료 한글 글꼴(SIL OFL)을 불러 쓴다.
+//   (화면 static/fonts.css · 서버 modules/cardmaker.py CARD_FONTS 와 같은 id)
+const CARD_FONTS = {
+  system: { label: '기본 글꼴', use: '윈도우 고딕', family: '' },
+  gothic: { label: '나눔고딕', use: '깔끔한 고딕', family: 'Nanum Gothic' },
+  myeongjo: { label: '나눔명조', use: '감성 명조', family: 'Nanum Myeongjo' },
+  gowun: { label: '고운바탕', use: '부드러운 바탕', family: 'Gowun Batang' },
+  jua: { label: '주아체', use: '동글동글', family: 'Jua' },
+  pen: { label: '나눔손글씨', use: '손글씨', family: 'Nanum Pen Script' },
+};
+const CARD_FONT_ORDER = ['system', 'gothic', 'myeongjo', 'gowun', 'jua', 'pen'];
+
+function fontStacks(fontId) {
+  const spec = CARD_FONTS[fontId] || CARD_FONTS.system;
+  if (!spec.family) return { sans: CARD_FONT_BASE, serif: CARD_SERIF_BASE };
+  const quoted = '"' + spec.family + '"';
+  return {
+    sans: quoted + ', ' + CARD_FONT_BASE,
+    serif: quoted + ', ' + CARD_SERIF_BASE,
+  };
+}
+
+function applyFontStacks(fontId) {
+  const stacks = fontStacks(fontId);
+  CARD_FONT = stacks.sans;
+  CARD_SERIF = stacks.serif;
+}
+
+function fontReady(fontId) {
+  const spec = CARD_FONTS[fontId] || {};
+  if (!spec.family || !document.fonts || !document.fonts.load) return Promise.resolve();
+  const specs = ['400', '700'].map((weight) => weight + ' 40px "' + spec.family + '"');
+  return Promise.all(specs.map((spec2) => document.fonts.load(spec2).catch(() => null)))
+    .catch(() => null);
+}
+
+function setCardFont(fontId, options) {
+  const id = CARD_FONTS[fontId] ? fontId : 'system';
+  state.cardFont = id;
+  applyFontStacks(id);
+  $$('#fontRow .font-choice').forEach((node) => {
+    const on = node.dataset.font === id;
+    node.classList.toggle('active', on);
+    node.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  drawCard();
+  drawFactCard();
+  // 글꼴 파일은 처음 고를 때 불러온다. 다 불러오면 다시 그려 글자가 바뀐 모습으로 보여 준다.
+  fontReady(id).then(() => { drawCard(); drawFactCard(); });
+  if (!(options && options.quiet)) saveDraftLocal();
+}
 // v4.5.1: 카드 제목에서 걷어 낼 군더더기 (낱말 단위)
 const CARD_NOISE_WORDS = new Set(['후기', '솔직', '솔직후기', '리뷰', '사용기', '사용후기', '실사용후기',
   '써본후기', '내돈내산', '체험단', '추천', '비교', '순위', '총정리', '정리', '장단점', '구매',
@@ -1649,6 +1770,18 @@ const CARD_PRESETS = {
 };
 const CARD_PRESET_ORDER = ['cream', 'editorial', 'charcoal', 'sage', 'rose', 'sky', 'sand',
   'polaroid', 'magazine', 'grid', 'terracotta', 'lavender', 'olive', 'midnight'];
+// 화면에 보여 줄 디자인 이름 (라벨은 프리셋마다 다른 소개말이라 따로 둔다)
+const CARD_PRESET_NAMES = {
+  cream: '크림 노트', editorial: '에디토리얼', charcoal: '차콜 골드', sage: '세이지 민트',
+  rose: '로즈 코랄', sky: '스카이 클린', sand: '샌드 브라운', polaroid: '폴라로이드',
+  magazine: '매거진', grid: '모눈 노트', terracotta: '테라코타', lavender: '라벤더',
+  olive: '올리브', midnight: '미드나잇',
+};
+
+function presetName(preset, presetId) {
+  return (preset && preset.name) || CARD_PRESET_NAMES[presetId || state.cardPreset]
+    || (preset && preset.label) || '기본 디자인';
+}
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -2601,7 +2734,7 @@ function drawCard() {
     const info = $('#cardInfo');
     if (info) {
       info.textContent = '정사각형 800×800 카드 · 1600×1600 PNG · 제목 ' + content.title.length
-        + '자 · 본문 ' + content.body.length + '자 · 디자인 ' + (preset.name || preset.label || '');
+        + '자 · 본문 ' + content.body.length + '자 · 디자인 ' + presetName(preset, state.cardPreset);
     }
     return;
   }
@@ -2763,7 +2896,204 @@ function drawCard() {
   const info = $('#cardInfo');
   if (info) {
     info.textContent = '정사각형 800×800 카드 · 1600×1600 PNG · 제목 ' + titleText.length
-      + '자 · 본문 ' + bodyText.length + '자';
+      + '자 · 본문 ' + bodyText.length + '자 · 글자체 ' + ((CARD_FONTS[state.cardFont] || {}).label || '기본 글꼴');
+  }
+}
+
+/* ---------------------------------------------- v4.7.0: 3줄 팩폭 요약 카드 */
+const FACT_HEADER = '소소의 3줄 팩폭 요약';
+const FACT_FOOTER = '직접 써 보고 남긴 솔직한 기록';
+const FACT_DEFAULT_LABELS = ['솔직히 이건 흠', '이런 분은 사지 마세요', '내 지갑 재구매 의사'];
+const FACT_PERCENT_RE = /(\d{1,3})\s*%/;
+
+function factCardTitle() {
+  const typed = (($('#cardTitle') && $('#cardTitle').value) || '').trim();
+  if (typed) return typed;
+  const result = state.result || {};
+  const fromImage = (result.card_image && result.card_image.title) || result.card_title || '';
+  if (fromImage) return String(fromImage).trim();
+  const keyword = ($('#keywordInput') && $('#keywordInput').value.trim()) || '';
+  const fallback = simpleCardTitle(keyword) || simpleCardTitle((result.titles || [])[0] || '');
+  return fallback || '오늘의 기록';
+}
+
+function factTextState() {
+  const rows = [];
+  for (let index = 1; index <= 3; index += 1) {
+    const labelField = $('#factLabel' + index);
+    const textField = $('#factText' + index);
+    rows.push({
+      label: ((labelField && labelField.value) || FACT_DEFAULT_LABELS[index - 1]).trim(),
+      text: ((textField && textField.value) || '').trim(),
+    });
+  }
+  return rows;
+}
+
+function drawFactCard() {
+  const canvas = $('#factCanvas');
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext('2d');
+  const preset = CARD_PRESETS[state.cardPreset] || CARD_PRESETS.cream;
+  const W = CARD_SIZE;
+  const H = CARD_SIZE;
+  canvas.width = W * CARD_SCALE;
+  canvas.height = H * CARD_SCALE;
+  ctx.setTransform(CARD_SCALE, 0, 0, CARD_SCALE, 0, 0);
+
+  fillCardBackground(ctx, preset, W, H);
+  // 점 장식(로즈)은 서명 자리와 겹쳐서 이 카드에서는 뺀다.
+  if (preset.decor !== 'dots') drawCardDecor(ctx, preset, W, H);
+  drawCardFrame(ctx, preset, W, H);
+
+  const family = cardFamily(preset);
+  const weight = preset.weight || '700';
+  const pad = 76;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+
+  // 머리말
+  ctx.fillStyle = preset.accent;
+  ctx.font = '700 13px ' + CARD_FONT;
+  ctx.fillText(FACT_HEADER, pad, 58);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = preset.accent;
+  ctx.fillRect(pad, 84, 46, 3);
+  ctx.restore();
+
+  // 제목 (제품 이름)
+  const titleText = factCardTitle();
+  const title = fitCanvasText(ctx, titleText, W - pad * 2, 1, 46, 28, weight, family, 1.16);
+  let headBottom = 112;
+  ctx.fillStyle = preset.ink;
+  ctx.font = weight + ' ' + title.size + 'px ' + family;
+  title.lines.forEach((line) => {
+    ctx.fillText(line, pad, headBottom);
+    headBottom += title.lineHeight;
+  });
+
+  // 세 줄 — 번호·이름·내용을 층으로 나누고 구분선으로 끊는다.
+  const rows = factTextState();
+  const signText = (($('#cardSign') && $('#cardSign').value.trim()) || '소소');
+  const x = pad + 62;
+  const maxW = W - x - pad;
+  const numberFont = CARD_FONT_BASE;
+  const regionTop = headBottom + 24;
+  const regionBottom = H - 126;
+
+  // 세 칸의 키를 먼저 재고, 남는 자리를 사이사이에 고르게 나눈다.
+  const blocks = rows.map((row, index) => {
+    const label = fitCanvasText(ctx, row.label, maxW, 1, 18, 13, '700', family);
+    const percent = index === 2 ? row.text.match(FACT_PERCENT_RE) : null;
+    let body = null;
+    if (percent) {
+      const rest = row.text.replace(FACT_PERCENT_RE, '').trim();
+      body = rest ? fitCanvasText(ctx, rest, maxW - 150, 2, 20, 14, '400', family, 1.38) : null;
+    } else if (row.text) {
+      body = fitCanvasText(ctx, row.text, maxW, 2, 23, 16, '400', family, 1.42);
+    }
+    const bodyH = body ? body.lines.length * body.lineHeight : (row.text ? 0 : 22);
+    return { row, index, label, percent, body, height: Math.max(label.size + 14 + bodyH, 74) };
+  });
+  const totalHeight = blocks.reduce((sum, block) => sum + block.height, 0);
+  const gap = Math.max(16, (regionBottom - regionTop - totalHeight) / (blocks.length + 1));
+
+  let cursor = regionTop + gap;
+  blocks.forEach((block) => {
+    const rowTop = cursor;
+
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = preset.accent;
+    ctx.beginPath();
+    ctx.arc(pad + 19, rowTop + 21, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = preset.accent;
+    ctx.font = '700 15px ' + numberFont;
+    ctx.textAlign = 'center';
+    ctx.fillText('0' + (block.index + 1), pad + 19, rowTop + 12);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = preset.accent;
+    ctx.font = '700 ' + block.label.size + 'px ' + family;
+    ctx.fillText(block.label.lines[0] || block.row.label, x, rowTop + 4);
+
+    const textTop = rowTop + block.label.size + 16;
+    if (block.percent) {
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = preset.accent;
+      ctx.font = '700 56px ' + family;
+      ctx.fillText(block.percent[1] + '%', W - pad, rowTop + 34);
+      ctx.restore();
+      if (block.body) {
+        ctx.fillStyle = preset.sub;
+        ctx.font = '400 ' + block.body.size + 'px ' + family;
+        let ty = textTop + 6;
+        block.body.lines.forEach((line) => {
+          ctx.fillText(line, x, ty);
+          ty += block.body.lineHeight;
+        });
+      }
+    } else if (block.body) {
+      ctx.fillStyle = preset.ink;
+      ctx.font = '400 ' + block.body.size + 'px ' + family;
+      let ty = textTop;
+      block.body.lines.forEach((line) => {
+        ctx.fillText(line, x, ty);
+        ty += block.body.lineHeight;
+      });
+    } else {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = preset.sub;
+      ctx.font = '400 17px ' + family;
+      ctx.fillText('여기에 한 줄을 써 주세요', x, textTop);
+      ctx.restore();
+    }
+
+    cursor += block.height + gap;
+    if (block.index < 2) {
+      const lineY = rowTop + block.height + gap / 2;
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      ctx.strokeStyle = preset.accent;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad, lineY);
+      ctx.lineTo(W - pad, lineY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+
+  // 발꼬리 — 서명
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = preset.accent;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad, H - 104);
+  ctx.lineTo(W - pad, H - 104);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = preset.sub;
+  ctx.font = '500 15px ' + family;
+  ctx.fillText(FACT_FOOTER, pad, H - 84);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = preset.accent;
+  ctx.font = '700 17px ' + CARD_FONT;
+  ctx.fillText(signText, W - pad, H - 86);
+  ctx.textAlign = 'left';
+
+  const info = $('#factInfo');
+  if (info) {
+    const fontLabel = (CARD_FONTS[state.cardFont] || {}).label || '기본 글꼴';
+    info.textContent = '정사각형 800×800 카드 · 1600×1600 PNG · 글자체 ' + fontLabel
+      + ' · ' + presetName(preset, state.cardPreset);
   }
 }
 
@@ -2832,9 +3162,13 @@ function fillCardFromResult(result) {
   const keyword = ($('#keywordInput') && $('#keywordInput').value.trim()) || '';
   const picked = titles[0] || fallback;
   // 제품 이름만 카드 제목에 넣고, 아니면 고른 제목을 그대로 쓴다.
-  $('#cardTitle').value = (simpleCardTitle(keyword) || simpleCardTitle(picked) || picked)
-    .slice(0, CARD_TITLE_MAX);
-  $('#cardBody').value = cardExcerpt($('#bodyText').value || result.body || '').slice(0, CARD_BODY_MAX);
+  const image = result.card_image || {};
+  const imageTitle = String(result.card_title || image.title || '').trim();
+  const imageLines = Array.isArray(image.lines) ? image.lines.filter(Boolean) : [];
+  $('#cardTitle').value = (imageTitle
+    || simpleCardTitle(keyword) || simpleCardTitle(picked) || picked).slice(0, CARD_TITLE_MAX);
+  $('#cardBody').value = (imageLines.length ? imageLines.join(' ')
+    : cardExcerpt($('#bodyText').value || result.body || '')).slice(0, CARD_BODY_MAX);
   drawCard();
 }
 
@@ -2902,9 +3236,62 @@ $$('#presetRow .preset').forEach((button) => {
   button.addEventListener('click', () => {
     setPreset(button.dataset.preset || 'cream');
     drawCard();
+    drawFactCard();
     saveDraftLocal();
   });
 });
+
+// v4.7.0: 글자체 고르기 — 일반 카드와 3줄 팩폭 카드에 함께 적용된다.
+$$('#fontRow .font-choice').forEach((button) => {
+  button.addEventListener('click', () => {
+    setCardFont(button.dataset.font || 'system');
+  });
+});
+
+['#factLabel1', '#factLabel2', '#factLabel3', '#factText1', '#factText2', '#factText3']
+  .forEach((selector) => {
+    const field = $(selector);
+    if (field) field.addEventListener('input', () => { drawFactCard(); saveDraftLocal(); });
+  });
+
+function applyFacts(facts) {
+  if (!facts) return;
+  (facts.items || []).forEach((item, index) => {
+    if (index > 2 || !item) return;
+    const labelField = $('#factLabel' + (index + 1));
+    const textField = $('#factText' + (index + 1));
+    if (labelField && item.label) labelField.value = String(item.label).slice(0, 24);
+    if (textField) textField.value = String(item.text || '').slice(0, 46);
+  });
+  drawFactCard();
+  saveDraftLocal();
+}
+
+async function fillFactFromDraft(options) {
+  const opts = options || {};
+  const body = (($('#bodyText') && $('#bodyText').value) || '').trim();
+  if (!body) {
+    if (!opts.quiet) toast('먼저 원고를 만들어 주세요.', 'warn');
+    return null;
+  }
+  if (!opts.quiet) busy(true, '원고에서 팩폭 요약 3줄을 찾는 중이에요');
+  try {
+    const data = await api('/api/card/facts', {
+      method: 'POST',
+      body: { body, title: factCardTitle() },
+    });
+    applyFacts(data.facts);
+    if (!opts.quiet && data.facts && data.facts.message) toast(data.facts.message);
+    return data.facts;
+  } catch (err) {
+    if (!opts.quiet) toast(err.message, 'warn');
+    return null;
+  } finally {
+    if (!opts.quiet) busy(false);
+  }
+}
+
+$('#btnFactFill').addEventListener('click', () => { fillFactFromDraft(); });
 
 $('#btnCardFill').addEventListener('click', async () => {
   if (!state.result && !($('#bodyText').value || '').trim()) {
@@ -2915,9 +3302,9 @@ $('#btnCardFill').addEventListener('click', async () => {
   if (!data) fillCardFromResult(state.result);
 });
 
-function cardBlob() {
+function canvasBlob(canvas) {
   return new Promise((resolve, reject) => {
-    const canvas = $('#cardCanvas');
+    if (!canvas) { reject(new Error('이미지를 만들지 못했어요.')); return; }
     if (canvas.toBlob) {
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
@@ -2937,23 +3324,60 @@ function cardBlob() {
   });
 }
 
-function cardFileName() {
+function cardBlob() {
+  return canvasBlob($('#cardCanvas'));
+}
+
+function factBlob() {
+  return canvasBlob($('#factCanvas'));
+}
+
+function cardFileName(prefix) {
   const now = new Date();
   const pad = (value) => String(value).padStart(2, '0');
-  return '소소-카드-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+  return (prefix || '소소-카드-') + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
     + '-' + pad(now.getHours()) + pad(now.getMinutes()) + '.png';
 }
 
-function downloadBlob(blob) {
+function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = cardFileName();
+  link.download = fileName || cardFileName();
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+
+$('#btnFactDownload').addEventListener('click', async () => {
+  try {
+    const blob = await factBlob();
+    downloadBlob(blob, cardFileName('소소-팩폭카드-'));
+    toast('3줄 팩폭 요약 카드를 PNG로 저장했어요.');
+  } catch (err) {
+    toast('이미지를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'warn');
+  }
+});
+
+$('#btnFactCopy').addEventListener('click', async () => {
+  try {
+    const blob = await factBlob();
+    if (!navigator.clipboard || typeof window.ClipboardItem === 'undefined') {
+      throw new Error('clipboard image not supported');
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast('3줄 팩폭 요약 카드를 클립보드에 복사했어요.');
+  } catch (err) {
+    try {
+      const blob = await factBlob();
+      downloadBlob(blob, cardFileName('소소-팩폭카드-'));
+      toast('클립보드 복사가 안 돼서 PNG로 저장했어요.', 'warn');
+    } catch (err2) {
+      toast('이미지를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'warn');
+    }
+  }
+});
 
 $('#btnCardDownload').addEventListener('click', async () => {
   try {
@@ -3400,6 +3824,8 @@ async function openPost(id) {
         body: post.body || '',
         factcheck: post.factcheck || [],
         tags: post.tags || [],
+        card_title: post.card_title || '',
+        card_body: post.card_body || '',
         internal_links: [],
       };
       renderResult(state.result);
@@ -4002,7 +4428,10 @@ function saveDraftLocal() {
         cardBody: $('#cardBody').value,
         cardSign: $('#cardSign').value,
         cardPreset: state.cardPreset,
+        cardFont: state.cardFont,
         cardQuote: state.cardQuote,
+        factLabels: [1, 2, 3].map((n) => (($('#factLabel' + n) || {}).value || '')),
+        factTexts: [1, 2, 3].map((n) => (($('#factText' + n) || {}).value || '')),
         length: ($('#lengthSelect') && $('#lengthSelect').value) || 'rich',
         imgKeywords: imageKeywords(),
         savedAt: new Date().toISOString(),
@@ -4031,6 +4460,21 @@ function restoreDraft() {
   if (draft.length && $('#lengthSelect')) $('#lengthSelect').value = draft.length;
   if (draft.cardPreset && CARD_PRESETS[draft.cardPreset]) {
     setPreset(draft.cardPreset);
+  }
+  if (draft.cardFont && CARD_FONTS[draft.cardFont]) {
+    setCardFont(draft.cardFont, { quiet: true });
+  }
+  if (Array.isArray(draft.factLabels)) {
+    draft.factLabels.forEach((label, index) => {
+      const field = $('#factLabel' + (index + 1));
+      if (field && label) field.value = String(label).slice(0, 24);
+    });
+  }
+  if (Array.isArray(draft.factTexts)) {
+    draft.factTexts.forEach((text, index) => {
+      const field = $('#factText' + (index + 1));
+      if (field) field.value = String(text || '').slice(0, 46);
+    });
   }
   if (Array.isArray(draft.imgKeywords) && draft.imgKeywords.length) {
     setImageKeywords(draft.imgKeywords);
@@ -4065,6 +4509,11 @@ async function init() {
   setupJumpSpy();
   restoreDraft();
   drawCard();
+  drawFactCard();
+  if (document.fonts && document.fonts.ready) {
+    // 글꼴 파일을 다 불러온 뒤 한 번 더 그린다. (처음에 기본 글꼴로 그려졌을 수 있어서)
+    document.fonts.ready.then(() => { drawCard(); drawFactCard(); }).catch(() => null);
+  }
   await syncVersion();
   await loadConfig();
   await loadExamples();
@@ -4075,6 +4524,7 @@ async function init() {
   updateGenerateStatus();
   updateSourceCount();
   drawCard();
+  drawFactCard();
 }
 
 init();

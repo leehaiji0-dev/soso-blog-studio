@@ -14,8 +14,8 @@ import json
 import re
 from urllib.parse import unquote
 
-from . import (ai_image, cardmaker, examples, feeds, free_images, gemini, keywordboard, linklearn,
-               myblog, naver, prompts, scraper, storage, topic, version)
+from . import (ai_image, cardmaker, examples, factcard, feeds, free_images, gemini, keywordboard,
+               linklearn, myblog, naver, prompts, scraper, storage, topic, version)
 
 VERSION = version.VERSION
 ROUTES: dict[tuple[str, str], callable] = {}
@@ -356,11 +356,16 @@ def generate(query, body):
     if not links:
         links = [{"title": p.get("title", ""), "link": p.get("link", ""), "where": "본문 중간이나 마무리에서 자연스럽게"} for p in related]
 
+    # v4.7.0: 태그 밑 [카드 이미지용] - 카드 제목(제품 이름)과 본문 2~3줄을 함께 만든다.
+    card_image = cardmaker.card_image_text(data.get("card_title"), data.get("card_body"), keyword)
     result = {
         "titles": titles,
         "body": body_text,
         "factcheck": factcheck,
         "tags": tags,
+        "card_title": card_image["title"],
+        "card_body": card_image["body"],
+        "card_image": card_image,
         "internal_links": links[:3],
     }
     used_model = gemini.last_model() or model
@@ -817,9 +822,26 @@ def card_from_draft(query, body):
             "has_gemini_key": bool(cfg.get("gemini_api_key"))}
 
 
+@route("POST", "/api/card/facts")
+def card_facts(query, body):
+    """v4.7.0: 원고의 [소소의 3줄 팩폭 요약]을 카드 세 줄로 뽑는다."""
+    text = _text(body, "body", 20000).strip()
+    title = _text(body, "title", 300).strip()
+    if not text:
+        raise ApiError("원고가 비어 있어요. 먼저 [원고 쓰기]를 눌러 주세요.")
+    return {"ok": True, "facts": factcard.extract(text, title)}
+
+
 @route("GET", "/api/card/presets")
 def card_presets(query, body):
-    return {"ok": True, "presets": cardmaker.CARD_PRESETS, "default": cardmaker.DEFAULT_PRESET}
+    return {"ok": True, "presets": cardmaker.CARD_PRESETS, "default": cardmaker.DEFAULT_PRESET,
+            "fonts": cardmaker.CARD_FONTS, "default_font": cardmaker.DEFAULT_FONT}
+
+
+@route("GET", "/api/card/fonts")
+def card_fonts(query, body):
+    """v4.7.0: 카드에 쓸 수 있는 글자체 목록. (fonts/ 폴더의 무료 글꼴)"""
+    return {"ok": True, "fonts": cardmaker.CARD_FONTS, "default": cardmaker.DEFAULT_FONT}
 
 
 # ------------------------------------------------------------------ v4.1 무료 이미지

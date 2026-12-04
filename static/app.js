@@ -1687,6 +1687,11 @@ function applyFontStacks(fontId) {
   CARD_SERIF = stacks.serif;
 }
 
+// 손글씨체는 작은 글자가 잘 안 보여서 작은 글자만 조금 키운다.
+function smallTextScale() {
+  return state.cardFont === 'pen' ? 1.18 : 1;
+}
+
 function fontReady(fontId) {
   const spec = CARD_FONTS[fontId] || {};
   if (!spec.family || !document.fonts || !document.fonts.load) return Promise.resolve();
@@ -2778,7 +2783,7 @@ function drawCard() {
   }
 
   ctx.fillStyle = preset.accent;
-  ctx.font = '600 15px ' + CARD_FONT;
+  ctx.font = '600 ' + Math.round(15 * smallTextScale()) + 'px ' + CARD_FONT;
   const labelY = preset.topLine ? 62 : 58;
   const labelText = preset.label || '';
   if (preset.badge) {
@@ -2954,7 +2959,7 @@ function drawFactCard() {
 
   // 머리말
   ctx.fillStyle = preset.accent;
-  ctx.font = '700 13px ' + CARD_FONT;
+  ctx.font = '700 ' + Math.round(13 * smallTextScale()) + 'px ' + CARD_FONT;
   ctx.fillText(FACT_HEADER, pad, 58);
   ctx.save();
   ctx.globalAlpha = 0.55;
@@ -3081,7 +3086,7 @@ function drawFactCard() {
   ctx.stroke();
   ctx.restore();
   ctx.fillStyle = preset.sub;
-  ctx.font = '500 15px ' + family;
+  ctx.font = '500 ' + Math.round(15 * smallTextScale()) + 'px ' + family;
   ctx.fillText(FACT_FOOTER, pad, H - 84);
   ctx.textAlign = 'right';
   ctx.fillStyle = preset.accent;

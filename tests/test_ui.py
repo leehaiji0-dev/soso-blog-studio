@@ -566,8 +566,8 @@ def main():
             page.wait_for_timeout(700)
 
             # ---------------------------------------------------- v4.2 · 한 페이지 + 키워드 탭
-            check("첫 화면 제목에 v4.7.0", "v4.7.0" in page.title(), page.title())
-            check("헤더 버전 배지 v4.7.0", page.inner_text("#appVersion").strip() == "v4.7.0",
+            check("첫 화면 제목에 v4.7.1", "v4.7.1" in page.title(), page.title())
+            check("헤더 버전 배지 v4.7.1", page.inner_text("#appVersion").strip() == "v4.7.1",
                   page.inner_text("#appVersion"))
             check("상단 화면 탭 2개", page.locator("#viewTabs .tab").count() == 2,
                   str(page.locator("#viewTabs .tab").count()))
@@ -1207,6 +1207,150 @@ def main():
             check("팩폭 글자 고치면 다시 그림", canvas_hash(page, "#factCanvas") != fact_hash)
 
             page.click("#fontRow .font-choice[data-font='system']")
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.wait_for_timeout(300)
+
+            # ---------------------------------------------------- v4.7.1 카드 상단 문구
+            check("카드 상단 문구 칸 보임", page.is_visible("#cardTop"))
+            check("크림 노트 기본 상단 문구", page.input_value("#cardTop") == "소소한 일상과 리뷰",
+                  page.input_value("#cardTop"))
+            check("상단 문구 칩 6가지", page.locator("#cardTopChips .top-chip").count() == 6,
+                  str(page.locator("#cardTopChips .top-chip").count()))
+            check("처음엔 디자인 기본 칩이 켜짐", "active" in (
+                page.get_attribute("#cardTopChips .top-chip[data-top='default']", "class") or ""))
+            page.fill("#cardTitle", "어린이 치약")
+            page.fill("#cardBody", "일주일 써 보니 향은 은은하고 거품은 적었어요")
+            page.wait_for_timeout(300)
+            hash_default_top = canvas_hash(page)
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07b-card-top-default.png"))
+
+            page.fill("#cardTop", "체험단 솔직 후기")
+            page.wait_for_timeout(300)
+            hash_custom_top = canvas_hash(page)
+            check("상단 문구를 고치면 카드가 다시 그려짐", hash_custom_top != hash_default_top,
+                  "%s → %s" % (hash_default_top, hash_custom_top))
+            check("고친 문구가 칸에 남음", page.input_value("#cardTop") == "체험단 솔직 후기",
+                  page.input_value("#cardTop"))
+            check("직접 쓴 문구 칩이 켜짐", "active" in (
+                page.get_attribute("#cardTopChips .top-chip[data-top='체험단 솔직 후기']", "class") or ""))
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07b-card-top-custom.png"))
+
+            page.click("#presetRow .preset[data-preset='sky']")
+            page.wait_for_timeout(250)
+            check("디자인을 바꿔도 고친 문구는 그대로", page.input_value("#cardTop") == "체험단 솔직 후기",
+                  page.input_value("#cardTop"))
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07b-card-top-sky.png"))
+
+            page.click("#cardTopChips .top-chip[data-top='내돈내산 리얼 후기']")
+            page.wait_for_timeout(250)
+            check("칩을 누르면 문구가 바뀜", page.input_value("#cardTop") == "내돈내산 리얼 후기",
+                  page.input_value("#cardTop"))
+            hash_chip_top = canvas_hash(page)
+            check("칩으로 바꾸면 다시 그려짐", hash_chip_top != hash_custom_top)
+
+            page.click("#cardTopChips .top-chip[data-top='none']")
+            page.wait_for_timeout(250)
+            check("표시 안 함은 빈 값", page.input_value("#cardTop") == "", page.input_value("#cardTop"))
+            check("표시 안 함 칩이 켜짐", "active" in (
+                page.get_attribute("#cardTopChips .top-chip[data-top='none']", "class") or ""))
+            check("비우면 그릴 문구가 없음",
+                  page.evaluate("() => cardTopText(CARD_PRESETS[state.cardPreset])") == "",
+                  page.evaluate("() => String(cardTopText(CARD_PRESETS[state.cardPreset]))"))
+            hash_hidden_top = canvas_hash(page)
+            check("문구를 비우면 카드 그림이 달라짐", hash_hidden_top != hash_chip_top)
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07b-card-top-hidden.png"))
+
+            page.click("#cardTopChips .top-chip[data-top='default']")
+            page.wait_for_timeout(250)
+            check("디자인 기본은 지금 디자인 문구로", page.input_value("#cardTop") == "생활 정보",
+                  page.input_value("#cardTop"))
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.wait_for_timeout(250)
+            check("디자인을 바꾸면 기본 문구를 따라감", page.input_value("#cardTop") == "소소한 일상과 리뷰",
+                  page.input_value("#cardTop"))
+            check("기본으로 돌리면 카드도 처음 그대로", canvas_hash(page) == hash_default_top,
+                  "%s / %s" % (canvas_hash(page), hash_default_top))
+
+            # 디자인 14가지 모두 고친 문구로 그려지는지
+            page.fill("#cardTop", "체험단 솔직 후기")
+            page.wait_for_timeout(200)
+            top_hashes = {}
+            for preset_id in preset_ids:
+                page.click("#presetRow .preset[data-preset='%s']" % preset_id)
+                page.wait_for_timeout(150)
+                top_hashes[preset_id] = canvas_hash(page)
+            check("14가지 디자인 모두 고친 문구로 그려짐", all(value != 0 for value in top_hashes.values())
+                  and len(set(top_hashes.values())) == 14, str(len(set(top_hashes.values()))))
+            check("칩으로 고친 문구는 디자인을 다 돌아도 유지", page.input_value("#cardTop") == "체험단 솔직 후기",
+                  page.input_value("#cardTop"))
+
+            # PNG(1600×1600)에도 고친 문구가 들어가는지 — 기본 문구 그림과 견줘 본다
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.click("#fontRow .font-choice[data-font='system']")
+            page.click("#cardTopChips .top-chip[data-top='default']")
+            page.wait_for_timeout(400)
+            with page.expect_download(timeout=8000) as top_default_download:
+                page.click("#btnCardDownload")
+            top_default_png = SHOTS / "07c-top-default-download.png"
+            top_default_download.value.save_as(str(top_default_png))
+            page.fill("#cardTop", "체험단 솔직 후기")
+            page.wait_for_timeout(400)
+            with page.expect_download(timeout=8000) as top_custom_download:
+                page.click("#btnCardDownload")
+            top_custom_png = SHOTS / "07c-top-custom-download.png"
+            top_custom_download.value.save_as(str(top_custom_png))
+            top_default_raw = top_default_png.read_bytes()
+            top_custom_raw = top_custom_png.read_bytes()
+            check("PNG 1600×1600 에 고친 문구가 들어감", top_default_raw != top_custom_raw
+                  and struct.unpack(">II", top_custom_raw[16:24]) == (1600, 1600),
+                  "%d / %d 바이트" % (len(top_default_raw), len(top_custom_raw)))
+
+            # 임시 저장에 상단 문구가 들어가고, 저장본에서 되살아나는지
+            page.wait_for_timeout(700)
+            saved_draft = json.loads(page.evaluate("() => localStorage.getItem(DRAFT_KEY) || 'null'"))
+            check("임시 저장에 상단 문구", (saved_draft or {}).get("cardTop") == "체험단 솔직 후기"
+                  and (saved_draft or {}).get("cardTopTouched") is True,
+                  str((saved_draft or {}).get("cardTop")))
+            page.evaluate("""() => {
+                document.querySelector('#cardTop').value = '';
+                state.cardTopTouched = true;
+                restoreDraft();
+                drawCard();
+            }""")
+            page.wait_for_timeout(300)
+            check("임시 저장에서 상단 문구를 되살림", page.input_value("#cardTop") == "체험단 솔직 후기",
+                  page.input_value("#cardTop"))
+
+            # 3줄 팩폭 카드의 머리말·맨 아래 문구도 고칠 수 있는지
+            fact_top_before = canvas_hash(page, "#factCanvas")
+            page.fill("#factTop", "")
+            page.wait_for_timeout(300)
+            check("요약 카드 머리말을 비우면 그림이 달라짐",
+                  canvas_hash(page, "#factCanvas") != fact_top_before)
+            page.fill("#factTop", "체험단 3줄 요약")
+            page.wait_for_timeout(300)
+            check("요약 카드 머리말을 고칠 수 있음",
+                  canvas_hash(page, "#factCanvas") != fact_top_before)
+            page.locator("#factCanvas").screenshot(path=str(SHOTS / "07b-fact-top-custom.png"))
+            page.fill("#factTop", "소소의 3줄 팩폭 요약")
+            page.fill("#factFooter", "")
+            page.wait_for_timeout(300)
+            check("요약 카드 아래 문구도 비울 수 있음",
+                  canvas_hash(page, "#factCanvas") != fact_top_before)
+            page.fill("#factFooter", "직접 써 보고 남긴 솔직한 기록")
+            page.wait_for_timeout(300)
+            check("요약 카드 문구 기본값으로 복귀", canvas_hash(page, "#factCanvas") == fact_top_before,
+                  "%s / %s" % (canvas_hash(page, "#factCanvas"), fact_top_before))
+            page.locator("#factCardBlock").screenshot(path=str(SHOTS / "07b-fact-card-ui.png"))
+
+            # 화면(칸·칩) 캡처 — 보고서 증빙
+            page.evaluate("() => { document.querySelector('.topbar').style.position = 'static'; }")
+            page.wait_for_timeout(200)
+            page.locator(".maker-form").first.screenshot(path=str(SHOTS / "07b-card-top-ui.png"))
+            page.evaluate("() => { document.querySelector('.topbar').style.position = ''; }")
+
+            # 다음 시험을 위해 기본 상태로
+            page.click("#cardTopChips .top-chip[data-top='default']")
             page.click("#presetRow .preset[data-preset='cream']")
             page.wait_for_timeout(300)
 

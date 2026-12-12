@@ -287,10 +287,10 @@ class VersionFileTest(unittest.TestCase):
         """version.json · modules/version.py · 화면 배지가 같은 번호를 보여 줘야 한다."""
         from modules import version
         root = json.loads((BASE / "version.json").read_text(encoding="utf-8"))
-        self.assertEqual(root["version"], "4.7.0")
-        self.assertEqual(version.VERSION, "4.7.0")
-        self.assertEqual(version.DEFAULT_VERSION, "4.7.0")
-        self.assertIn("v4.7.0", (BASE / "static" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(root["version"], "4.7.1")
+        self.assertEqual(version.VERSION, "4.7.1")
+        self.assertEqual(version.DEFAULT_VERSION, "4.7.1")
+        self.assertIn("v4.7.1", (BASE / "static" / "index.html").read_text(encoding="utf-8"))
         self.assertIn("updater.py", (BASE / "실행하기.bat").read_text(encoding="utf-8"))
 
     def test_update_keeps_data_and_brings_fonts(self):

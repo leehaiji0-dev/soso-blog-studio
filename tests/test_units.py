@@ -869,11 +869,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("응답에 실제 쓴 모델", status == 200 and payload.get("model") == "gemini-3.8-flash"
           and payload["meta"].get("requested_model") == "gemini-3.8-flash", str(payload.get("model")))
 
-print("== 버전 표시 (v4.7.0) ==")
+print("== 버전 표시 (v4.7.1) ==")
 status, payload = api.handle("GET", "/api/health", {}, b"")
-check("GET /api/health 4.7.0", status == 200 and payload.get("version") == "4.7.0",
+check("GET /api/health 4.7.1", status == 200 and payload.get("version") == "4.7.1",
       str(payload.get("version")))
-check("서버 상수도 4.7.0", api.VERSION == "4.7.0")
+check("서버 상수도 4.7.1", api.VERSION == "4.7.1")
 
 print("== 내 말투 학습함 (v4) ==")
 EXAMPLE_BODY = ("요즘 일곱 살 아들이 쓰는 치약을 바꿔 봤어요.\n\n"
@@ -2182,6 +2182,43 @@ with tempfile.TemporaryDirectory() as tmp:
     result = payload.get("result") or {}
     check("카드 글 없이도 원고는 나옴", status == 200 and result.get("card_title") == ""
           and result.get("card_body") == "", str(status))
+
+print("== v4.7.1 카드 상단 문구 ==")
+ui_html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+ui_js = (BASE / "static" / "app.js").read_text(encoding="utf-8")
+check("화면에 카드 상단 문구 칸", 'id="cardTop"' in ui_html and 'for="cardTop"' in ui_html)
+check("상단 문구 칸은 24자까지", 'id="cardTop" type="text" maxlength="24"' in ui_html)
+check("처음 값은 크림 노트 기본 문구", 'value="소소한 일상과 리뷰"' in ui_html)
+top_chips = ("디자인 기본", "내돈내산 리얼 후기", "체험단 솔직 후기", "솔직 사용 후기",
+             "직접 사용 리뷰", "표시 안 함")
+check("상단 문구 칩 6가지", ui_html.count('class="chip top-chip') == 6
+      and all(('>' + chip + '</button>') in ui_html for chip in top_chips[1:]),
+      str(ui_html.count('class="chip top-chip')))
+check("칩에 디자인 기본·표시 안 함이 있음", 'data-top="default"' in ui_html and 'data-top="none"' in ui_html)
+check("추천 칩에 내돈내산 리얼 후기", 'data-top="내돈내산 리얼 후기"' in ui_html)
+check("요약 카드 머리말·아래 문구 칸", 'id="factTop"' in ui_html and 'id="factFooter"' in ui_html)
+check("요약 카드 기본 문구는 그대로", 'value="소소의 3줄 팩폭 요약"' in ui_html
+      and 'value="직접 써 보고 남긴 솔직한 기록"' in ui_html)
+check("상단 문구 함수", all(name in ui_js for name in ("function cardTopText(", "function cardTopDefault(",
+                                                  "function setCardTop(", "function fitCardTop(")))
+check("카드 그리는 곳마다 상단 문구를 씀", ui_js.count("cardTopText(preset)") >= 8,
+      str(ui_js.count("cardTopText(preset)")))
+preset_top_labels = ("소소한 일상과 리뷰", "에디토리얼", "오늘의 기록", "뷰티 리뷰", "생활 정보",
+                     "소소의 기록", "POLAROID · 2026", "DECEMBER STORY", "체크 노트", "살림의 기록",
+                     "소프트 무드", "오늘의 장보기", "TECH NOTE")
+check("디자인마다 기본 상단 문구가 있음",
+      all(("label: '%s'" % label) in ui_js or ("topText: '%s'" % label) in ui_js
+          for label in preset_top_labels),
+      str([label for label in preset_top_labels
+           if ("label: '%s'" % label) not in ui_js and ("topText: '%s'" % label) not in ui_js]))
+check("디자인을 바꾸면 기본 문구를 따라감",
+      "state.cardTopTouched" in ui_js and ui_js.count("cardTopTouched") >= 4,
+      str(ui_js.count("cardTopTouched")))
+check("임시 저장에 상단 문구가 들어감", "cardTop: (" in ui_js and "draft.cardTop" in ui_js
+      and "factTop: (" in ui_js and "draft.factFooter" in ui_js)
+check("빈 문구도 되살림", "typeof draft.cardTop === 'string'" in ui_js)
+check("버전 4.7.1", (BASE / "version.json").read_text(encoding="utf-8").count('"4.7.1"') == 1
+      and "v4.7.1" in ui_html)
 
 print("\n결과: 통과 %d / 실패 %d" % (passed, failed))
 sys.exit(1 if failed else 0)

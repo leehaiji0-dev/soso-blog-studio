@@ -45,13 +45,16 @@ code=$(curl -s -o "$OUT/style.css" -w '%{http_code}' "$BASE/style.css")
 check "GET /style.css" "--terra" "$OUT/style.css"
 code=$(curl -s -o "$OUT/app.js" -w '%{http_code}' "$BASE/app.js")
 check "GET /app.js" "doGenerate" "$OUT/app.js"
+check "app.js 에 카드 상단 문구" "cardTopText" "$OUT/app.js"
+check "index.html 에 카드 상단 문구 칸" "cardTopChips" "$OUT/index.html"
+check "index.html 에 요약 카드 머리말 칸" "factFooter" "$OUT/index.html"
 code=$(curl -s -o "$OUT/nope" -w '%{http_code}' "$BASE/../server.py")
 echo "  GET /../server.py -> $code (차단 기대)"
 
 echo "== 1. 기본 =="
 curl -s "$BASE/api/health" -o "$OUT/health.json"
 check "GET /api/health" '"ok": true' "$OUT/health.json"
-check "버전 4.7.0" '"version": "4.7.0"' "$OUT/health.json"
+check "버전 4.7.1" '"version": "4.7.1"' "$OUT/health.json"
 check "앱 이름" '"name": "소소 블로그 스튜디오"' "$OUT/health.json"
 curl -s "$BASE/api/config" -o "$OUT/config.json"
 check "GET /api/config" '"blog_id": "leehaiji0"' "$OUT/config.json"

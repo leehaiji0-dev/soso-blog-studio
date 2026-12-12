@@ -25,6 +25,8 @@ const state = {
   kw: null,
   cardPreset: 'cream',
   cardFont: 'system',
+  // v4.7.1: 카드 상단 문구를 직접 고쳤는지. false 면 디자인을 바꿀 때 그 디자인의 기본 문구를 따라간다.
+  cardTopTouched: false,
   cardImage: { title: '', lines: [] },
   cardQuote: '',
   genStatus: '',
@@ -1753,7 +1755,7 @@ const CARD_PRESETS = {
   /* ---- v4.6.0: 레이아웃 자체가 다른 디자인 7가지 ---- */
   polaroid: { style: 'polaroid', bg: 'linear', bgTop: '#efe7db', bgBottom: '#d8c9b5',
     ink: '#4a3829', sub: '#6f5a46', accent: '#c07a5e', line: '#dccbb6', soft: '#fffdf8',
-    name: '폴라로이드', label: '소소의 기록', titleSize: 54, weight: '700', font: 'serif' },
+    name: '폴라로이드', label: '소소의 기록', topText: 'POLAROID · 2026', titleSize: 54, weight: '700', font: 'serif' },
   magazine: { style: 'magazine', bg: 'solid', bgTop: '#f6f2ea', bgBottom: '#efe8dc',
     ink: '#191619', sub: '#55525b', accent: '#cf3f2f', line: '#141316', soft: '#faf8f3',
     name: '매거진', label: 'DECEMBER STORY', titleSize: 76, weight: '800', font: 'serif' },
@@ -1786,6 +1788,59 @@ const CARD_PRESET_NAMES = {
 function presetName(preset, presetId) {
   return (preset && preset.name) || CARD_PRESET_NAMES[presetId || state.cardPreset]
     || (preset && preset.label) || '기본 디자인';
+}
+
+/* ---------------------------------------------- v4.7.1: 카드 상단 문구 */
+// 카드 맨 위 작은 글씨(배지)는 디자인마다 기본 문구가 있고, 화면에서 직접 고칠 수 있다.
+//   - 칸에 쓴 글자를 그대로 그린다. 비우면 그 글씨와 밑줄·배지를 아예 그리지 않는다.
+//   - 디자인을 바꿀 때 아직 손대지 않았으면 그 디자인의 기본 문구로 따라 바뀌고,
+//     한 번 고친 뒤에는 고친 문구를 디자인이 바뀌어도 그대로 쓴다.
+//     [디자인 기본] 칩을 누르면 다시 디자인을 따라간다.
+const CARD_TOP_MAX = 24;
+const CARD_TOP_CHIP_DEFAULT = 'default';
+const CARD_TOP_CHIP_NONE = 'none';
+
+function cardTopDefault(preset) {
+  if (!preset) return '';
+  // 폴라로이드만 카드 위 대신 사진 틀 아래에 문구를 쓴다.
+  return String(preset.topText !== undefined ? preset.topText : (preset.label || ''));
+}
+
+function cardTopField() {
+  return $('#cardTop');
+}
+
+function cardTopText(preset) {
+  const field = cardTopField();
+  const typed = field ? String(field.value || '').replace(/\s+/g, ' ').trim() : '';
+  if (typed) return typed.slice(0, CARD_TOP_MAX);
+  if (!state.cardTopTouched) return cardTopDefault(preset).slice(0, CARD_TOP_MAX);
+  return '';
+}
+
+function markCardTopChips() {
+  const field = cardTopField();
+  const typed = field ? String(field.value || '').replace(/\s+/g, ' ').trim() : '';
+  $$('#cardTopChips .top-chip').forEach((node) => {
+    const value = node.dataset.top || '';
+    let on = false;
+    if (value === CARD_TOP_CHIP_DEFAULT) on = !state.cardTopTouched;
+    else if (value === CARD_TOP_CHIP_NONE) on = state.cardTopTouched && !typed;
+    else on = state.cardTopTouched && typed === value;
+    node.classList.toggle('active', on);
+    node.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function setCardTop(value, options) {
+  const opts = options || {};
+  const field = cardTopField();
+  const text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, CARD_TOP_MAX);
+  if (field) field.value = text;
+  if (opts.touched !== undefined) state.cardTopTouched = !!opts.touched;
+  markCardTopChips();
+  drawCard();
+  if (!opts.quiet) saveDraftLocal();
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -1995,6 +2050,12 @@ function drawSpacedText(ctx, text, x, y, spacing, align) {
   return total;
 }
 
+function fitCardTop(ctx, text, maxWidth, size, weight, family) {
+  // v4.7.1: 카드 상단 문구를 카드 폭에 맞춰 한 줄로 줄인다. 긴 문구는 글자를 조금 줄인다.
+  return fitCanvasText(ctx, String(text || ''), Math.max(60, maxWidth), 1, size,
+    Math.max(9, Math.round(size * 0.7)), weight || '600', family || CARD_FONT);
+}
+
 function cardPill(ctx, x, y, w, h, r, fill, stroke, lineWidth) {
   roundRect(ctx, x, y, w, h, r);
   if (fill) {
@@ -2112,8 +2173,13 @@ function drawPolaroidCard(ctx, preset, W, H, c) {
 
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(150,112,86,0.85)';
-  ctx.font = '500 12px ' + CARD_FONT;
-  drawSpacedText(ctx, 'POLAROID · 2026', cardX + 26, cardY + cardH - 44, 1.8, 'left');
+  // v4.7.1: 사진 틀 아래 작은 문구도 화면에서 고친다. (비우면 그리지 않는다)
+  const topText = cardTopText(preset);
+  if (topText) {
+    const topFit = fitCardTop(ctx, topText, cardW - 200, 12, '500', CARD_FONT);
+    ctx.font = '500 ' + topFit.size + 'px ' + CARD_FONT;
+    drawSpacedText(ctx, topFit.lines[0], cardX + 26, cardY + cardH - 44, 1.8, 'left');
+  }
   if (c.sign) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#7d5f48';
@@ -2162,7 +2228,13 @@ function drawMagazineCard(ctx, preset, W, H, c) {
 
   ctx.fillStyle = preset.accent;
   ctx.font = '800 13px ' + CARD_FONT;
-  drawSpacedText(ctx, String(preset.label || 'STORY').toUpperCase(), 64, 120, 2.4, 'left');
+  // v4.7.1: 카드 상단 문구 — 화면에서 고친 글자를 그린다. 비우면 그리지 않는다.
+  const topText = cardTopText(preset);
+  if (topText) {
+    const topFit = fitCardTop(ctx, topText, W - 190, 13, '800', CARD_FONT);
+    ctx.font = '800 ' + topFit.size + 'px ' + CARD_FONT;
+    drawSpacedText(ctx, topFit.lines[0].toUpperCase(), 64, 120, 2.4, 'left');
+  }
 
   const title = fitCanvasText(ctx, c.title, W - 128, 3, preset.titleSize, 36, '800', CARD_SERIF, 1.1);
   let y = 152;
@@ -2245,16 +2317,21 @@ function drawGridCard(ctx, preset, W, H, c) {
 
   const family = cardFamily(preset);
   ctx.font = '700 14px ' + CARD_FONT;
-  const tabText = preset.label || '노트';
-  const tabW = Math.max(158, ctx.measureText(tabText).width + 54);
-  cardPill(ctx, 48, 42, tabW, 38, 8, preset.accent, null, 0);
-  ctx.fillStyle = 'rgba(63,111,122,0.16)';
-  ctx.fillRect(48, 80, tabW, 4);
-  ctx.fillStyle = '#f7fbf8';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.font = '700 14px ' + CARD_FONT;
-  ctx.fillText(tabText, 66, 53);
+  const tabText = cardTopText(preset);
+  if (tabText) {
+    const tabFit = fitCardTop(ctx, tabText, 260, 14, '700', CARD_FONT);
+    const tabLabel = tabFit.lines[0] || '';
+    ctx.font = '700 ' + tabFit.size + 'px ' + CARD_FONT;
+    const tabW = Math.max(158, ctx.measureText(tabLabel).width + 54);
+    cardPill(ctx, 48, 42, tabW, 38, 8, preset.accent, null, 0);
+    ctx.fillStyle = 'rgba(63,111,122,0.16)';
+    ctx.fillRect(48, 80, tabW, 4);
+    ctx.fillStyle = '#f7fbf8';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 ' + tabFit.size + 'px ' + CARD_FONT;
+    ctx.fillText(tabLabel, 66, 53);
+  }
 
   ctx.fillStyle = 'rgba(63,111,122,0.75)';
   ctx.font = '600 12px ' + CARD_FONT;
@@ -2376,9 +2453,13 @@ function drawTerracottaCard(ctx, preset, W, H, c) {
     + (quote ? 20 + quote.lineHeight : 0);
   let y = Math.max(196, 430 - total / 2);
 
-  ctx.fillStyle = 'rgba(255,246,236,0.82)';
-  ctx.font = '600 13px ' + CARD_FONT;
-  drawSpacedText(ctx, preset.label || '살림의 기록', W / 2, y - 46, 2.6, 'center');
+  const topText = cardTopText(preset);
+  if (topText) {
+    const topFit = fitCardTop(ctx, topText, 620, 13, '600', CARD_FONT);
+    ctx.fillStyle = 'rgba(255,246,236,0.82)';
+    ctx.font = '600 ' + topFit.size + 'px ' + CARD_FONT;
+    drawSpacedText(ctx, topFit.lines[0], W / 2, y - 46, 2.6, 'center');
+  }
 
   ctx.fillStyle = '#fdf3e7';
   ctx.font = '700 ' + title.size + 'px ' + family;
@@ -2453,13 +2534,18 @@ function drawLavenderCard(ctx, preset, W, H, c) {
 
   const family = cardFamily(preset);
   ctx.font = '700 14px ' + CARD_FONT;
-  const label = preset.label || '소프트 무드';
-  const pillW = ctx.measureText(label).width + 54;
-  cardPill(ctx, W / 2 - pillW / 2, 72, pillW, 46, 23, preset.accent, null, 0);
-  ctx.fillStyle = '#fffaff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, W / 2, 96);
+  const label = cardTopText(preset);
+  if (label) {
+    const labelFit = fitCardTop(ctx, label, 540, 14, '700', CARD_FONT);
+    const labelLine = labelFit.lines[0] || '';
+    ctx.font = '700 ' + labelFit.size + 'px ' + CARD_FONT;
+    const pillW = ctx.measureText(labelLine).width + 54;
+    cardPill(ctx, W / 2 - pillW / 2, 72, pillW, 46, 23, preset.accent, null, 0);
+    ctx.fillStyle = '#fffaff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelLine, W / 2, 96);
+  }
 
   const title = fitCanvasText(ctx, c.title, 540, 3, preset.titleSize, 30, '700', family, 1.26);
   const body = c.body ? fitCanvasText(ctx, c.body, 470, 3, 23, 15, '400', family, 1.55) : null;
@@ -2540,8 +2626,13 @@ function drawOliveCard(ctx, preset, W, H, c) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = preset.accent;
   ctx.font = '700 12px ' + CARD_FONT;
-  drawSpacedText(ctx, preset.label || '올리브 린넨', 84, 90, 2.4, 'left');
-  ctx.fillRect(84, 116, 42, 3);
+  const topText = cardTopText(preset);
+  if (topText) {
+    const topFit = fitCardTop(ctx, topText, 600, 12, '700', CARD_FONT);
+    ctx.font = '700 ' + topFit.size + 'px ' + CARD_FONT;
+    drawSpacedText(ctx, topFit.lines[0], 84, 90, 2.4, 'left');
+    ctx.fillRect(84, 116, 42, 3);
+  }
 
   const title = fitCanvasText(ctx, c.title, 600, 3, preset.titleSize, 30, '700', family, 1.28);
   let y = 158;
@@ -2658,7 +2749,12 @@ function drawMidnightCard(ctx, preset, W, H, c) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = preset.accent;
   ctx.font = '600 12.5px ' + CARD_FONT;
-  drawSpacedText(ctx, preset.label || 'TECH NOTE', W / 2, 96, 3.4, 'center');
+  const topText = cardTopText(preset);
+  if (topText) {
+    const topFit = fitCardTop(ctx, topText, 520, 12.5, '600', CARD_FONT);
+    ctx.font = '600 ' + topFit.size + 'px ' + CARD_FONT;
+    drawSpacedText(ctx, topFit.lines[0], W / 2, 96, 3.4, 'center');
+  }
   ctx.save();
   ctx.translate(W / 2, 128);
   ctx.rotate(Math.PI / 4);
@@ -2785,35 +2881,45 @@ function drawCard() {
   ctx.fillStyle = preset.accent;
   ctx.font = '600 ' + Math.round(15 * smallTextScale()) + 'px ' + CARD_FONT;
   const labelY = preset.topLine ? 62 : 58;
-  const labelText = preset.label || '';
-  if (preset.badge) {
-    const pillW = ctx.measureText(labelText).width + 36;
-    const pillX = left ? 96 : W / 2 - pillW / 2;
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = preset.soft;
-    roundRect(ctx, pillX, labelY - 10, pillW, 35, 17);
-    ctx.fill();
-    ctx.globalAlpha = 0.4;
-    ctx.strokeStyle = preset.accent;
-    ctx.lineWidth = 1;
-    roundRect(ctx, pillX, labelY - 10, pillW, 35, 17);
-    ctx.stroke();
-    ctx.restore();
+  // v4.7.1: 카드 상단 문구는 화면에서 고친 글자를 쓴다. 비우면 글씨·밑줄·배지를 그리지 않는다.
+  const labelText = cardTopText(preset);
+  const labelFit = labelText
+    ? fitCardTop(ctx, labelText, left ? W - 192 : W - 232,
+                 Math.round(15 * smallTextScale()), '600', CARD_FONT)
+    : null;
+  const labelLine = labelFit ? (labelFit.lines[0] || '') : '';
+  if (labelLine) {
     ctx.fillStyle = preset.accent;
-  }
-  ctx.fillText(labelText, textX, labelY);
-
-  if (!preset.topLine && !preset.badge) {
-    ctx.save();
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = preset.accent;
-    if (left) {
-      ctx.fillRect(96, 86, 44, 3);
-    } else {
-      ctx.fillRect(W / 2 - 22, 86, 44, 3);
+    ctx.font = '600 ' + labelFit.size + 'px ' + CARD_FONT;
+    if (preset.badge) {
+      const pillW = ctx.measureText(labelLine).width + 36;
+      const pillX = left ? 96 : W / 2 - pillW / 2;
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = preset.soft;
+      roundRect(ctx, pillX, labelY - 10, pillW, 35, 17);
+      ctx.fill();
+      ctx.globalAlpha = 0.4;
+      ctx.strokeStyle = preset.accent;
+      ctx.lineWidth = 1;
+      roundRect(ctx, pillX, labelY - 10, pillW, 35, 17);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = preset.accent;
     }
-    ctx.restore();
+    ctx.fillText(labelLine, textX, labelY);
+
+    if (!preset.topLine && !preset.badge) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = preset.accent;
+      if (left) {
+        ctx.fillRect(96, 86, 44, 3);
+      } else {
+        ctx.fillRect(W / 2 - 22, 86, 44, 3);
+      }
+      ctx.restore();
+    }
   }
 
   const titleText = ($('#cardTitle') && $('#cardTitle').value.trim()) || '';
@@ -2911,6 +3017,13 @@ const FACT_FOOTER = '직접 써 보고 남긴 솔직한 기록';
 const FACT_DEFAULT_LABELS = ['솔직히 이건 흠', '이런 분은 사지 마세요', '내 지갑 재구매 의사'];
 const FACT_PERCENT_RE = /(\d{1,3})\s*%/;
 
+// v4.7.1: 3줄 카드의 머리말·맨 아래 문구도 화면에서 고친다. 비우면 그리지 않는다.
+function factPhrase(selector, fallback) {
+  const field = $(selector);
+  if (!field) return String(fallback || '');
+  return String(field.value || '').replace(/\s+/g, ' ').trim().slice(0, CARD_TOP_MAX);
+}
+
 function factCardTitle() {
   const typed = (($('#cardTitle') && $('#cardTitle').value) || '').trim();
   if (typed) return typed;
@@ -2957,15 +3070,20 @@ function drawFactCard() {
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
 
-  // 머리말
-  ctx.fillStyle = preset.accent;
-  ctx.font = '700 ' + Math.round(13 * smallTextScale()) + 'px ' + CARD_FONT;
-  ctx.fillText(FACT_HEADER, pad, 58);
-  ctx.save();
-  ctx.globalAlpha = 0.55;
-  ctx.fillStyle = preset.accent;
-  ctx.fillRect(pad, 84, 46, 3);
-  ctx.restore();
+  // 머리말 — 화면에서 고칠 수 있고, 비우면 그리지 않는다. (v4.7.1)
+  const headerText = factPhrase('#factTop', FACT_HEADER);
+  if (headerText) {
+    const headerFit = fitCardTop(ctx, headerText, W - pad * 2, Math.round(13 * smallTextScale()),
+                                 '700', CARD_FONT);
+    ctx.fillStyle = preset.accent;
+    ctx.font = '700 ' + headerFit.size + 'px ' + CARD_FONT;
+    ctx.fillText(headerFit.lines[0] || '', pad, 58);
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = preset.accent;
+    ctx.fillRect(pad, 84, 46, 3);
+    ctx.restore();
+  }
 
   // 제목 (제품 이름)
   const titleText = factCardTitle();
@@ -3086,8 +3204,15 @@ function drawFactCard() {
   ctx.stroke();
   ctx.restore();
   ctx.fillStyle = preset.sub;
-  ctx.font = '500 ' + Math.round(15 * smallTextScale()) + 'px ' + family;
-  ctx.fillText(FACT_FOOTER, pad, H - 84);
+  // 맨 아래 문구도 화면에서 고칠 수 있다. (v4.7.1)
+  const footerText = factPhrase('#factFooter', FACT_FOOTER);
+  if (footerText) {
+    const footerFit = fitCardTop(ctx, footerText, W - pad * 2 - 90,
+                                 Math.round(15 * smallTextScale()), '500', family);
+    ctx.fillStyle = preset.sub;
+    ctx.font = '500 ' + footerFit.size + 'px ' + family;
+    ctx.fillText(footerFit.lines[0] || '', pad, H - 84);
+  }
   ctx.textAlign = 'right';
   ctx.fillStyle = preset.accent;
   ctx.font = '700 17px ' + CARD_FONT;
@@ -3154,6 +3279,12 @@ function setPreset(preset) {
     node.classList.toggle('active', on);
     node.setAttribute('aria-checked', on ? 'true' : 'false');
   });
+  // v4.7.1: 상단 문구를 아직 고치지 않았으면 새 디자인의 기본 문구로 따라간다.
+  if (!state.cardTopTouched) {
+    const field = cardTopField();
+    if (field) field.value = cardTopDefault(CARD_PRESETS[preset]);
+    markCardTopChips();
+  }
 }
 
 function fillCardFromResult(result) {
@@ -3226,6 +3357,36 @@ async function fillCardFromDraft(options) {
 ['#cardTitle', '#cardBody', '#cardSign'].forEach((selector) => {
   const field = $(selector);
   if (field) field.addEventListener('input', () => { drawCard(); saveDraftLocal(); });
+});
+
+// v4.7.1: 카드 상단 문구 — 직접 쓰면 그 글자를 그대로 쓰고, 칩을 누르면 한 번에 바뀐다.
+const cardTopInput = cardTopField();
+if (cardTopInput) {
+  cardTopInput.addEventListener('input', () => {
+    state.cardTopTouched = true;
+    markCardTopChips();
+    drawCard();
+    saveDraftLocal();
+  });
+}
+
+$$('#cardTopChips .top-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const value = chip.dataset.top || '';
+    if (value === CARD_TOP_CHIP_DEFAULT) {
+      const preset = CARD_PRESETS[state.cardPreset] || CARD_PRESETS.cream;
+      setCardTop(cardTopDefault(preset), { touched: false });
+    } else if (value === CARD_TOP_CHIP_NONE) {
+      setCardTop('', { touched: true });
+    } else {
+      setCardTop(value, { touched: true });
+    }
+  });
+});
+
+['#factTop', '#factFooter'].forEach((selector) => {
+  const field = $(selector);
+  if (field) field.addEventListener('input', () => { drawFactCard(); saveDraftLocal(); });
 });
 
 $('#cardTitlePick').addEventListener('change', (ev) => {
@@ -4435,6 +4596,10 @@ function saveDraftLocal() {
         cardPreset: state.cardPreset,
         cardFont: state.cardFont,
         cardQuote: state.cardQuote,
+        cardTop: ($('#cardTop') || {}).value || '',
+        cardTopTouched: !!state.cardTopTouched,
+        factTop: ($('#factTop') || {}).value || '',
+        factFooter: ($('#factFooter') || {}).value || '',
         factLabels: [1, 2, 3].map((n) => (($('#factLabel' + n) || {}).value || '')),
         factTexts: [1, 2, 3].map((n) => (($('#factText' + n) || {}).value || '')),
         length: ($('#lengthSelect') && $('#lengthSelect').value) || 'rich',
@@ -4462,6 +4627,19 @@ function restoreDraft() {
   if (draft.cardBody) $('#cardBody').value = draft.cardBody;
   if (draft.cardSign) $('#cardSign').value = draft.cardSign;
   if (draft.cardQuote) state.cardQuote = draft.cardQuote;
+  // v4.7.1: 빈 값('표시 안 함')도 그대로 되살린다.
+  if (typeof draft.cardTop === 'string') {
+    state.cardTopTouched = !!draft.cardTopTouched;
+    const topField = cardTopField();
+    if (topField) topField.value = draft.cardTop.slice(0, CARD_TOP_MAX);
+    markCardTopChips();
+  }
+  if (typeof draft.factTop === 'string' && $('#factTop')) {
+    $('#factTop').value = draft.factTop.slice(0, CARD_TOP_MAX);
+  }
+  if (typeof draft.factFooter === 'string' && $('#factFooter')) {
+    $('#factFooter').value = draft.factFooter.slice(0, CARD_TOP_MAX);
+  }
   if (draft.length && $('#lengthSelect')) $('#lengthSelect').value = draft.length;
   if (draft.cardPreset && CARD_PRESETS[draft.cardPreset]) {
     setPreset(draft.cardPreset);
@@ -4513,6 +4691,7 @@ async function syncVersion() {
 async function init() {
   setupJumpSpy();
   restoreDraft();
+  markCardTopChips();
   drawCard();
   drawFactCard();
   if (document.fonts && document.fonts.ready) {

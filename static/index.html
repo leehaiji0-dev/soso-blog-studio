@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>소소 블로그 스튜디오 v4.7.0</title>
+<title>소소 블로그 스튜디오 v4.7.1</title>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div class="brand-text">
       <div class="title-row">
         <h1>소소 블로그 스튜디오</h1>
-        <span class="version-badge" id="appVersion" title="지금 실행 중인 버전">v4.6.0</span>
+        <span class="version-badge" id="appVersion" title="지금 실행 중인 버전">v4.7.1</span>
       </div>
       <p>글감부터 카드 이미지까지, 한 페이지에서</p>
     </div>
@@ -432,13 +432,29 @@
       </div>
       <p class="hint">원고를 다 쓴 뒤 <b>[원고 읽고 다시 채우기]</b>를 누르면 제미나이가 본문을 읽고
         카드 제목·부제·어울리는 디자인까지 채워 줘요. 카드 제목에는 제품 이름만 들어가고,
-        느낌과 결론은 본문에 담아요. 글자를 고치면 오른쪽 카드가 바로 다시 그려져요.</p>
+        느낌과 결론은 본문에 담아요. 글자를 고치면 오른쪽 카드가 바로 다시 그려져요.<br>
+        카드 맨 위 작은 글씨(<b>카드 상단 문구</b>)는 디자인마다 기본 문구가 있고,
+        체험단 후기처럼 다른 말을 쓰고 싶을 때 직접 고치거나 아래 칩에서 골라요. 비우면 그 글씨가 사라져요.</p>
       <div class="card-maker">
         <div class="maker-form">
           <label class="label" for="cardTitlePick">추천 제목에서 고르기 <span class="muted small">(원고를 쓰면 채워져요)</span></label>
           <select id="cardTitlePick">
             <option value="">직접 입력</option>
           </select>
+
+          <label class="label" for="cardTop">카드 상단 문구 <span class="muted small">(카드 맨 위 작은 글씨 · 비우면 표시 안 함)</span></label>
+          <input id="cardTop" type="text" maxlength="24" value="소소한 일상과 리뷰"
+                 placeholder="예) 체험단 솔직 후기">
+          <div class="chips top-chips" id="cardTopChips" role="group" aria-label="카드 상단 문구 빠르게 고르기">
+            <button type="button" class="chip top-chip active" data-top="default" aria-pressed="true"
+                    title="지금 디자인의 기본 문구로 돌아가기">디자인 기본</button>
+            <button type="button" class="chip top-chip" data-top="내돈내산 리얼 후기" aria-pressed="false">내돈내산 리얼 후기</button>
+            <button type="button" class="chip top-chip" data-top="체험단 솔직 후기" aria-pressed="false">체험단 솔직 후기</button>
+            <button type="button" class="chip top-chip" data-top="솔직 사용 후기" aria-pressed="false">솔직 사용 후기</button>
+            <button type="button" class="chip top-chip" data-top="직접 사용 리뷰" aria-pressed="false">직접 사용 리뷰</button>
+            <button type="button" class="chip top-chip" data-top="none" aria-pressed="false"
+                    title="카드 위 문구를 지우기">표시 안 함</button>
+          </div>
 
           <label class="label" for="cardTitle">카드 제목 <span class="muted small">(제품 이름만)</span></label>
           <textarea id="cardTitle" rows="2" maxlength="80" placeholder="예) 로이어 크림"></textarea>
@@ -531,6 +547,13 @@
           <div class="row wrap gap maker-actions">
             <button class="btn primary" id="btnFactFill">원고에서 팩폭 요약 3줄 채우기</button>
           </div>
+
+          <label class="label" for="factTop">요약 카드 머리말 <span class="muted small">(카드 맨 위 · 비우면 표시 안 함)</span></label>
+          <input id="factTop" type="text" maxlength="24" value="소소의 3줄 팩폭 요약"
+                 placeholder="예) 체험단 3줄 요약">
+          <label class="label" for="factFooter">요약 카드 아래 문구 <span class="muted small">(맨 아래 작은 글씨)</span></label>
+          <input id="factFooter" type="text" maxlength="24" value="직접 써 보고 남긴 솔직한 기록"
+                 placeholder="비우면 표시 안 함">
 
           <label class="label" for="factLabel1">첫째 줄 <span class="muted small">(이름 · 내용)</span></label>
           <input id="factLabel1" class="fact-label" type="text" maxlength="24" value="솔직히 이건 흠">

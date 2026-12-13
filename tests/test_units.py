@@ -869,11 +869,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("응답에 실제 쓴 모델", status == 200 and payload.get("model") == "gemini-3.8-flash"
           and payload["meta"].get("requested_model") == "gemini-3.8-flash", str(payload.get("model")))
 
-print("== 버전 표시 (v4.7.1) ==")
+print("== 버전 표시 (v4.7.2) ==")
 status, payload = api.handle("GET", "/api/health", {}, b"")
-check("GET /api/health 4.7.1", status == 200 and payload.get("version") == "4.7.1",
+check("GET /api/health 4.7.2", status == 200 and payload.get("version") == "4.7.2",
       str(payload.get("version")))
-check("서버 상수도 4.7.1", api.VERSION == "4.7.1")
+check("서버 상수도 4.7.2", api.VERSION == "4.7.2")
 
 print("== 내 말투 학습함 (v4) ==")
 EXAMPLE_BODY = ("요즘 일곱 살 아들이 쓰는 치약을 바꿔 봤어요.\n\n"
@@ -2217,8 +2217,32 @@ check("디자인을 바꾸면 기본 문구를 따라감",
 check("임시 저장에 상단 문구가 들어감", "cardTop: (" in ui_js and "draft.cardTop" in ui_js
       and "factTop: (" in ui_js and "draft.factFooter" in ui_js)
 check("빈 문구도 되살림", "typeof draft.cardTop === 'string'" in ui_js)
-check("버전 4.7.1", (BASE / "version.json").read_text(encoding="utf-8").count('"4.7.1"') == 1
-      and "v4.7.1" in ui_html)
+check("버전 4.7.2", (BASE / "version.json").read_text(encoding="utf-8").count('"4.7.2"') == 1
+      and "v4.7.2" in ui_html)
+
+print("== v4.7.2 카드 본문 아래 문구 ==")
+check("화면에 카드 본문 아래 문구 칸", 'id="cardQuote"' in ui_html and 'for="cardQuote"' in ui_html)
+check("본문 아래 문구 칸은 36자까지", 'id="cardQuote" type="text" maxlength="36"' in ui_html)
+check("칸 안내 문구", 'placeholder="예) 협찬 솔직 후기 · 비우면 표시 안 함"' in ui_html)
+quote_chips = ("내돈내산 리얼 후기", "협찬템 솔직 후기", "체험단 솔직 후기", "직접 사용 리뷰", "표시 안 함")
+check("본문 아래 문구 칩 5가짐", ui_html.count('class="chip quote-chip') == 5
+      and all(('>' + chip + '</button>') in ui_html for chip in quote_chips),
+      str(ui_html.count('class="chip quote-chip')))
+check("칩에 표시 안 함이 있음", 'data-quote="none"' in ui_html)
+# 칸 순서: 카드 본문 → 카드 본문 아래 문구 → 하단 서명
+check("칸이 본문과 서명 사이에 있음",
+      ui_html.index('id="cardBody"') < ui_html.index('id="cardQuote"') < ui_html.index('id="cardSign"'))
+check("본문 아래 문구 함수", all(name in ui_js for name in ("function cardQuoteText(", "function putCardQuote(",
+                                                     "function markCardQuoteChips(")))
+check("카드 그리는 곳마다 본문 아래 문구를 씀", ui_js.count("cardQuoteText()") >= 4,
+      str(ui_js.count("cardQuoteText()")))
+check("원고에서 받은 문구를 칸에 함께 채움", "putCardQuote(card.quote || '', { quiet: true })" in ui_js)
+check("임시 저장에 본문 아래 문구가 들어감", "cardQuote: cardQuoteText()," in ui_js
+      and "typeof draft.cardQuote === 'string'" in ui_js)
+check("빈 값도 되살림", "putCardQuote(draft.cardQuote, { quiet: true })" in ui_js)
+ui_css = (BASE / "static" / "style.css").read_text(encoding="utf-8")
+check("칩 모양 CSS", '.chip.quote-chip' in ui_css and '.quote-chips' in ui_css)
+check("설명서에 본문 아래 문구 안내", "카드 본문 아래 문구" in (BASE / "README.txt").read_text(encoding="utf-8"))
 
 print("\n결과: 통과 %d / 실패 %d" % (passed, failed))
 sys.exit(1 if failed else 0)

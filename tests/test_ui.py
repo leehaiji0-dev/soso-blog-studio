@@ -566,8 +566,8 @@ def main():
             page.wait_for_timeout(700)
 
             # ---------------------------------------------------- v4.2 · 한 페이지 + 키워드 탭
-            check("첫 화면 제목에 v4.7.1", "v4.7.1" in page.title(), page.title())
-            check("헤더 버전 배지 v4.7.1", page.inner_text("#appVersion").strip() == "v4.7.1",
+            check("첫 화면 제목에 v4.7.2", "v4.7.2" in page.title(), page.title())
+            check("헤더 버전 배지 v4.7.2", page.inner_text("#appVersion").strip() == "v4.7.2",
                   page.inner_text("#appVersion"))
             check("상단 화면 탭 2개", page.locator("#viewTabs .tab").count() == 2,
                   str(page.locator("#viewTabs .tab").count()))
@@ -1351,6 +1351,140 @@ def main():
 
             # 다음 시험을 위해 기본 상태로
             page.click("#cardTopChips .top-chip[data-top='default']")
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.wait_for_timeout(300)
+
+            # ---------------------------------------------------- v4.7.2 카드 본문 아래 문구
+            check("카드 본문 아래 문구 칸 보임", page.is_visible("#cardQuote"))
+            check("라벨이 카드 상단 문구와 구분됨",
+                  "카드 본문 아래 문구" in page.inner_text("label[for='cardQuote']")
+                  and "본문 밑" in page.inner_text("label[for='cardQuote']"),
+                  page.inner_text("label[for='cardQuote']"))
+            check("본문 아래 문구 칸은 36자까지",
+                  page.get_attribute("#cardQuote", "maxlength") == "36",
+                  str(page.get_attribute("#cardQuote", "maxlength")))
+            check("원고에서 받은 아래 문구가 칸에 채워짐",
+                  page.input_value("#cardQuote") == "일주일 써 본 기록",
+                  page.input_value("#cardQuote"))
+            check("본문 아래 문구 칩 5가지", page.locator("#cardQuoteChips .quote-chip").count() == 5,
+                  str(page.locator("#cardQuoteChips .quote-chip").count()))
+            page.fill("#cardBody", "일주일 써 보니 향은 은은하고 거품은 적었어요")
+            page.wait_for_timeout(300)
+            hash_quote_ai = canvas_hash(page)
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07d-quote-ai.png"))
+
+            page.fill("#cardQuote", "협찬템 솔직 후기")
+            page.wait_for_timeout(300)
+            hash_quote_custom = canvas_hash(page)
+            check("아래 문구를 고치면 카드가 다시 그려짐", hash_quote_custom != hash_quote_ai,
+                  "%s → %s" % (hash_quote_ai, hash_quote_custom))
+            check("고친 문구가 칸에 남음", page.input_value("#cardQuote") == "협찬템 솔직 후기",
+                  page.input_value("#cardQuote"))
+            check("직접 쓴 문구 칩이 켜짐", "active" in (
+                page.get_attribute("#cardQuoteChips .quote-chip[data-quote='협찬템 솔직 후기']", "class") or ""))
+            check("카드 상단 문구는 따로 남아 있음", page.input_value("#cardTop") == "소소한 일상과 리뷰",
+                  page.input_value("#cardTop"))
+            check("상태 값도 함께 바뀜", page.evaluate("() => state.cardQuote") == "협찬템 솔직 후기",
+                  page.evaluate("() => String(state.cardQuote)"))
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07d-quote-custom.png"))
+
+            page.click("#cardQuoteChips .quote-chip[data-quote='체험단 솔직 후기']")
+            page.wait_for_timeout(250)
+            check("칩을 누르면 아래 문구가 바뀜", page.input_value("#cardQuote") == "체험단 솔직 후기",
+                  page.input_value("#cardQuote"))
+            hash_quote_chip = canvas_hash(page)
+            check("칩으로 바꾸면 다시 그려짐", hash_quote_chip != hash_quote_custom)
+
+            page.click("#cardQuoteChips .quote-chip[data-quote='none']")
+            page.wait_for_timeout(250)
+            check("표시 안 함은 빈 값", page.input_value("#cardQuote") == "", page.input_value("#cardQuote"))
+            check("표시 안 함 칩이 켜짐", "active" in (
+                page.get_attribute("#cardQuoteChips .quote-chip[data-quote='none']", "class") or ""))
+            check("비우면 그릴 문구가 없음", page.evaluate("() => cardQuoteText()") == "",
+                  page.evaluate("() => String(cardQuoteText())"))
+            check("비우면 상태도 빈 값", page.evaluate("() => state.cardQuote") == "",
+                  page.evaluate("() => String(state.cardQuote)"))
+            hash_quote_none = canvas_hash(page)
+            check("문구를 비우면 카드 그림이 달라짐", hash_quote_none != hash_quote_chip)
+            page.locator("#cardCanvas").screenshot(path=str(SHOTS / "07d-quote-hidden.png"))
+
+            # PNG(1600×1600)에도 아래 문구가 들어가는지 — 비운 그림과 견줘 본다
+            with page.expect_download(timeout=8000) as quote_none_download:
+                page.click("#btnCardDownload")
+            quote_none_png = SHOTS / "07d-quote-none-download.png"
+            quote_none_download.value.save_as(str(quote_none_png))
+            page.fill("#cardQuote", "협찬템 솔직 후기")
+            page.wait_for_timeout(400)
+            with page.expect_download(timeout=8000) as quote_custom_download:
+                page.click("#btnCardDownload")
+            quote_custom_png = SHOTS / "07d-quote-custom-download.png"
+            quote_custom_download.value.save_as(str(quote_custom_png))
+            check("PNG 1600×1600 에 아래 문구가 들어감",
+                  quote_none_png.read_bytes() != quote_custom_png.read_bytes()
+                  and struct.unpack(">II", quote_custom_png.read_bytes()[16:24]) == (1600, 1600),
+                  "%d / %d 바이트" % (len(quote_none_png.read_bytes()), len(quote_custom_png.read_bytes())))
+
+            # 레이아웃이 다른 디자인에서도 아래 문구가 그려지는지
+            quote_presets = ("cream", "polaroid", "magazine", "midnight")
+            quote_on = {}
+            for preset_id in quote_presets:
+                page.click("#presetRow .preset[data-preset='%s']" % preset_id)
+                page.wait_for_timeout(150)
+                quote_on[preset_id] = canvas_hash(page)
+            page.click("#cardQuoteChips .quote-chip[data-quote='none']")
+            page.wait_for_timeout(200)
+            quote_off = {}
+            for preset_id in quote_presets:
+                page.click("#presetRow .preset[data-preset='%s']" % preset_id)
+                page.wait_for_timeout(150)
+                quote_off[preset_id] = canvas_hash(page)
+            check("디자인 4가지 모두 아래 문구가 그려짐",
+                  all(quote_on[preset_id] != quote_off[preset_id] for preset_id in quote_presets),
+                  str([(preset_id, quote_on[preset_id] != quote_off[preset_id])
+                       for preset_id in quote_presets]))
+
+            # 임시 저장에 아래 문구가 들어가고, 저장본에서 되살아나는지
+            page.click("#presetRow .preset[data-preset='cream']")
+            page.fill("#cardQuote", "협찬템 솔직 후기")
+            page.wait_for_timeout(800)
+            saved_quote_draft = json.loads(page.evaluate("() => localStorage.getItem(DRAFT_KEY) || 'null'"))
+            check("임시 저장에 본문 아래 문구", (saved_quote_draft or {}).get("cardQuote") == "협찬템 솔직 후기",
+                  str((saved_quote_draft or {}).get("cardQuote")))
+            page.evaluate("""() => {
+                document.querySelector('#cardQuote').value = '';
+                state.cardQuote = '';
+                restoreDraft();
+                drawCard();
+            }""")
+            page.wait_for_timeout(300)
+            check("임시 저장에서 아래 문구를 되살림", page.input_value("#cardQuote") == "협찬템 솔직 후기",
+                  page.input_value("#cardQuote"))
+            page.click("#cardQuoteChips .quote-chip[data-quote='none']")
+            page.wait_for_timeout(800)
+            saved_empty_quote = json.loads(page.evaluate("() => localStorage.getItem(DRAFT_KEY) || 'null'"))
+            check("비운 값도 임시 저장에 남김", (saved_empty_quote or {}).get("cardQuote") == "",
+                  str((saved_empty_quote or {}).get("cardQuote")))
+            page.evaluate("""() => {
+                document.querySelector('#cardQuote').value = '내돈내산 리얼 후기';
+                state.cardQuote = '내돈내산 리얼 후기';
+                restoreDraft();
+                drawCard();
+            }""")
+            page.wait_for_timeout(300)
+            check("비운 값도 임시 저장에서 되살림", page.input_value("#cardQuote") == "",
+                  page.input_value("#cardQuote"))
+
+            # 화면(칸·칩) 캡처 — 보고서 증빙
+            page.fill("#cardQuote", "협찬템 솔직 후기")
+            page.wait_for_timeout(250)
+            page.evaluate("() => { document.querySelector('.topbar').style.position = 'static'; }")
+            page.wait_for_timeout(200)
+            page.locator(".maker-form").first.screenshot(path=str(SHOTS / "07d-quote-ui.png"))
+            page.evaluate("() => { document.querySelector('.topbar').style.position = ''; }")
+            page.wait_for_timeout(200)
+
+            # 다음 시험을 위해 기본 상태로
+            page.click("#cardQuoteChips .quote-chip[data-quote='none']")
             page.click("#presetRow .preset[data-preset='cream']")
             page.wait_for_timeout(300)
 

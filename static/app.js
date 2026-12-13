@@ -1843,6 +1843,46 @@ function setCardTop(value, options) {
   if (!opts.quiet) saveDraftLocal();
 }
 
+/* ---------------------------------------------- v4.7.2: 카드 본문 아래 문구 */
+// 카드 본문 밑에 작게 들어가는 한 줄(state.cardQuote). v4.7.1까지는 화면에 칸이 없어
+// 원고에서 받은 글자만 그려졌다. 이제 칸에 쓴 글자를 그대로 그리고, 비우면 그 줄을 아예 그리지 않는다.
+const CARD_QUOTE_MAX = 36;
+const CARD_QUOTE_CHIP_NONE = 'none';
+
+function cardQuoteField() {
+  return $('#cardQuote');
+}
+
+// 칸에 쓴 글이 먼저다. 칸이 없을 때만 예전처럼 state 값을 쓴다.
+function cardQuoteText() {
+  const field = cardQuoteField();
+  const raw = field ? String(field.value || '') : String(state.cardQuote || '');
+  return raw.replace(/\s+/g, ' ').trim().slice(0, CARD_QUOTE_MAX);
+}
+
+function markCardQuoteChips() {
+  const typed = cardQuoteText();
+  $$('#cardQuoteChips .quote-chip').forEach((node) => {
+    const value = node.dataset.quote || '';
+    const on = value === CARD_QUOTE_CHIP_NONE ? !typed : (typed === value);
+    node.classList.toggle('active', on);
+    node.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+// 칸·state·칩을 한 값으로 맞춘다. 카드 다시 그리기와 임시 저장은 부르는 쪽에서 한다.
+function putCardQuote(value, options) {
+  const opts = options || {};
+  const text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, CARD_QUOTE_MAX);
+  const field = cardQuoteField();
+  if (field) field.value = text;
+  state.cardQuote = text;
+  markCardQuoteChips();
+  if (opts.quiet) return;
+  drawCard();
+  saveDraftLocal();
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -2010,7 +2050,7 @@ function cardTextState() {
     title: (($('#cardTitle') && $('#cardTitle').value) || '').trim(),
     body: (($('#cardBody') && $('#cardBody').value) || '').trim(),
     sign: (($('#cardSign') && $('#cardSign').value) || '').trim(),
-    quote: state.cardQuote || '',
+    quote: cardQuoteText(),
   };
 }
 
@@ -2925,7 +2965,7 @@ function drawCard() {
   const titleText = ($('#cardTitle') && $('#cardTitle').value.trim()) || '';
   const bodyText = ($('#cardBody') && $('#cardBody').value.trim()) || '';
   const signText = ($('#cardSign') && $('#cardSign').value.trim()) || '';
-  const quoteText = state.cardQuote || '';
+  const quoteText = cardQuoteText();
 
   const family = preset.font === 'serif' ? CARD_SERIF : CARD_FONT;
   // 정사각형(800×800): 좌우 여백을 넉넉히 두고 제목 3줄·본문 3줄까지 세로로 고르게 담는다.
@@ -3325,7 +3365,8 @@ function applyCard(card) {
   if (!card) return;
   if (card.title) $('#cardTitle').value = String(card.title).slice(0, CARD_TITLE_MAX);
   if (card.body) $('#cardBody').value = String(card.body).slice(0, CARD_BODY_MAX);
-  state.cardQuote = card.quote || '';
+  // v4.7.2: 원고에서 받은 본문 아래 문구도 화면 칸에 채워 바로 고칠 수 있게 한다.
+  putCardQuote(card.quote || '', { quiet: true });
   if (card.preset && CARD_PRESETS[card.preset]) setPreset(card.preset);
   const why = $('#cardWhy');
   if (why) {
@@ -3387,6 +3428,24 @@ $$('#cardTopChips .top-chip').forEach((chip) => {
 ['#factTop', '#factFooter'].forEach((selector) => {
   const field = $(selector);
   if (field) field.addEventListener('input', () => { drawFactCard(); saveDraftLocal(); });
+});
+
+// v4.7.2: 카드 본문 아래 문구 — 직접 쓰면 그 글자를 그대로 쓰고, 칩을 누르면 한 번에 바뀐다.
+const cardQuoteInput = cardQuoteField();
+if (cardQuoteInput) {
+  cardQuoteInput.addEventListener('input', () => {
+    state.cardQuote = cardQuoteText();
+    markCardQuoteChips();
+    drawCard();
+    saveDraftLocal();
+  });
+}
+
+$$('#cardQuoteChips .quote-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const value = chip.dataset.quote || '';
+    putCardQuote(value === CARD_QUOTE_CHIP_NONE ? '' : value);
+  });
 });
 
 $('#cardTitlePick').addEventListener('change', (ev) => {
@@ -4595,7 +4654,7 @@ function saveDraftLocal() {
         cardSign: $('#cardSign').value,
         cardPreset: state.cardPreset,
         cardFont: state.cardFont,
-        cardQuote: state.cardQuote,
+        cardQuote: cardQuoteText(),
         cardTop: ($('#cardTop') || {}).value || '',
         cardTopTouched: !!state.cardTopTouched,
         factTop: ($('#factTop') || {}).value || '',
@@ -4626,7 +4685,8 @@ function restoreDraft() {
   if (draft.cardTitle) $('#cardTitle').value = draft.cardTitle;
   if (draft.cardBody) $('#cardBody').value = draft.cardBody;
   if (draft.cardSign) $('#cardSign').value = draft.cardSign;
-  if (draft.cardQuote) state.cardQuote = draft.cardQuote;
+  // v4.7.2: 빈 값('표시 안 함')도 그대로 되살린다.
+  if (typeof draft.cardQuote === 'string') putCardQuote(draft.cardQuote, { quiet: true });
   // v4.7.1: 빈 값('표시 안 함')도 그대로 되살린다.
   if (typeof draft.cardTop === 'string') {
     state.cardTopTouched = !!draft.cardTopTouched;
@@ -4692,6 +4752,7 @@ async function init() {
   setupJumpSpy();
   restoreDraft();
   markCardTopChips();
+  markCardQuoteChips();
   drawCard();
   drawFactCard();
   if (document.fonts && document.fonts.ready) {

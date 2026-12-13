@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>소소 블로그 스튜디오 v4.7.1</title>
+<title>소소 블로그 스튜디오 v4.7.2</title>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div class="brand-text">
       <div class="title-row">
         <h1>소소 블로그 스튜디오</h1>
-        <span class="version-badge" id="appVersion" title="지금 실행 중인 버전">v4.7.1</span>
+        <span class="version-badge" id="appVersion" title="지금 실행 중인 버전">v4.7.2</span>
       </div>
       <p>글감부터 카드 이미지까지, 한 페이지에서</p>
     </div>
@@ -434,7 +434,8 @@
         카드 제목·부제·어울리는 디자인까지 채워 줘요. 카드 제목에는 제품 이름만 들어가고,
         느낌과 결론은 본문에 담아요. 글자를 고치면 오른쪽 카드가 바로 다시 그려져요.<br>
         카드 맨 위 작은 글씨(<b>카드 상단 문구</b>)는 디자인마다 기본 문구가 있고,
-        체험단 후기처럼 다른 말을 쓰고 싶을 때 직접 고치거나 아래 칩에서 골라요. 비우면 그 글씨가 사라져요.</p>
+        체험단 후기처럼 다른 말을 쓰고 싶을 때 직접 고치거나 아래 칩에서 골라요. 비우면 그 글씨가 사라져요.
+        카드 본문 밑에 작게 들어가는 한 줄(<b>카드 본문 아래 문구</b>)도 같은 방식으로 고치고, 비우면 그 줄이 사라져요.</p>
       <div class="card-maker">
         <div class="maker-form">
           <label class="label" for="cardTitlePick">추천 제목에서 고르기 <span class="muted small">(원고를 쓰면 채워져요)</span></label>
@@ -461,6 +462,18 @@
 
           <label class="label" for="cardBody">카드 본문 <span class="muted small">(한두 줄)</span></label>
           <textarea id="cardBody" rows="3" maxlength="140" placeholder="예) 뚜껑부터 향까지, 일주일 써 보고 남긴 솔직한 기록"></textarea>
+
+          <label class="label" for="cardQuote">카드 본문 아래 문구 <span class="muted small">(본문 밑 한 줄 · 비우면 표시 안 함)</span></label>
+          <input id="cardQuote" type="text" maxlength="36" value=""
+                 placeholder="예) 협찬 솔직 후기 · 비우면 표시 안 함">
+          <div class="chips quote-chips" id="cardQuoteChips" role="group" aria-label="카드 본문 아래 문구 빠르게 고르기">
+            <button type="button" class="chip quote-chip" data-quote="내돈내산 리얼 후기" aria-pressed="false">내돈내산 리얼 후기</button>
+            <button type="button" class="chip quote-chip" data-quote="협찬템 솔직 후기" aria-pressed="false">협찬템 솔직 후기</button>
+            <button type="button" class="chip quote-chip" data-quote="체험단 솔직 후기" aria-pressed="false">체험단 솔직 후기</button>
+            <button type="button" class="chip quote-chip" data-quote="직접 사용 리뷰" aria-pressed="false">직접 사용 리뷰</button>
+            <button type="button" class="chip quote-chip" data-quote="none" aria-pressed="false"
+                    title="카드 본문 아래 문구를 지우기">표시 안 함</button>
+          </div>
 
           <label class="label" for="cardSign">하단 서명</label>
           <input id="cardSign" type="text" maxlength="20" value="소소">

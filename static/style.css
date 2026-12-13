@@ -829,6 +829,22 @@ select { cursor: pointer; }
   color: var(--terra-dark);
   box-shadow: 0 0 0 2px rgba(184, 98, 74, 0.10);
 }
+/* v4.7.2 카드 본문 아래 문구 빠르게 고르기 */
+.quote-chips { margin: 6px 0 2px; }
+.chip.quote-chip {
+  background: #fffefb;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.quote-chip:hover { border-color: var(--terra); color: var(--terra-dark); }
+.chip.quote-chip.active {
+  background: var(--terra-mist);
+  border-color: var(--terra);
+  color: var(--terra-dark);
+  box-shadow: 0 0 0 2px rgba(184, 98, 74, 0.10);
+}
 /* v4.7.0 카드 글자체 고르기 */
 .font-row { display: flex; gap: 6px 7px; flex-wrap: wrap; margin-top: 2px; }
 .font-choice {
